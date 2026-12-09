@@ -72,7 +72,7 @@ agent.main()
 | `/api/meta?appids=a,b,c` | `{appid: {name, cover}}`，单次最多 12 个，缺名称/封面时才联网 |
 | `/api/job?id=` | `{id, appid, kind, state, log[], summary, error, progress, total}`；不存在 404。`kind` = `unlock` \| `client` \| `trainer`；`trainer` 任务里 `progress.done` / `total` 是字节数，`summary` 是 `trainer_manager.fetch()` 的返回值 |
 | `/api/workshop-watch` | 清单修补线程状态：`{enabled, running, fixed, failed, scans, since_h, events[]}`；`events` 每项 `{t, kind: fixed\|failed\|error, msg, app?, depot?, gid?, kb?, attempt?, why?}` |
-| `/api/trainer-search?q=` | 按关键词搜修改器：`{query, results: [{title, url}]}`；缺 `q` 返回 400，抓取失败 502 |
+| `/api/trainer-search?q=&appid=` | 搜修改器：`{query, appid, tried[], results: [{title, url}]}`。缺 `q` 与 `appid` 返回 400，抓取失败 502。**站点只有英文标题**：`q` 为中文且给 `appid` 时，自动用商店 `l=english` 的英文名再搜一次（`tried` 会列出实际用过的关键词，英文名缓存在 `state.names_en`） |
 | `/api/trainer-detail?url=` | 解析详情页：`{title, version, downloads: [{name, url, kind}]}`，`kind` = `exe\|zip\|archive`。**只接受 `https://flingtrainer.com/...`**，其它 400。冷启动约 5–8 秒（并发解析 10 条下载链），同页 10 分钟内命中内存缓存（<100 ms） |
 | `/api/trainer-list` | 已下载修改器数组（`trainer_rows()`，按目录 mtime 倒序），每行 `{name, path, size, files, mtime}`；`name` 是 `BASE_DIR/trainers/` 下的一级目录名，`files` 是目录内文件数 |
 

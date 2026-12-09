@@ -45,6 +45,9 @@ def _opener(use_proxy=True):
 def _request(url, referer=None, use_proxy=True):
     req = urllib.request.Request(url, headers={
         "User-Agent": UA,
+        # 站点没收到 Accept 会直接掐断 chunked 响应（0 字节 IncompleteRead）；
+        # 同样不能带 Connection: close。
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8",
         **({"Referer": referer} if referer else {}),
     })
@@ -52,12 +55,24 @@ def _request(url, referer=None, use_proxy=True):
         return r.read(), r.geturl()
 
 
+def _retry(attempt, times=4, backoff=0.5):
+    """站点会随机掐断连接（IncompleteRead，直连/代理都一样），只能重试。
+
+    实测单次成功率约 50%，4 次交替「代理/直连」后失败率降到个位数百分比。
+    """
+    last = None
+    for i in range(times):
+        try:
+            return attempt(i)
+        except Exception as e:
+            last = e
+            if i < times - 1:
+                time.sleep(backoff * (i + 1))
+    raise last
+
+
 def _get(url, referer=None):
-    try:
-        return _request(url, referer, True)
-    except Exception:
-        # 环境里的代理可能指向已失效的端口（Clash 重启会换端口），兜底直连一次
-        return _request(url, referer, False)
+    return _retry(lambda i: _request(url, referer, i % 2 == 0))
 
 
 def allowed(url):
@@ -72,17 +87,16 @@ def allowed(url):
 
 def _peek(url, referer=None):
     """只读前 4 字节 + 最终 URL，用于判断类型，不下载整个文件。"""
-    def go(use_proxy):
+    def attempt(i):
+        use_proxy = i % 2 == 0
         req = urllib.request.Request(url, headers={
             "User-Agent": UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             **({"Referer": referer} if referer else {}),
         })
         with _opener(use_proxy).open(req, timeout=TIMEOUT) as r:
             return r.read(4), r.geturl(), (r.headers.get("Content-Type") or "")
-    try:
-        return go(True)
-    except Exception:
-        return go(False)
+    return _retry(attempt, times=3, backoff=0.4)
 
 
 def search(query, limit=10):

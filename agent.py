@@ -541,6 +541,49 @@ def _save_cover(appid, url):
     return cover_file(appid)
 
 
+def english_name(appid):
+    """取游戏的英文名（商店接口 l=english），结果缓存进 state.names_en。
+
+    state.names 里的名字是本地化过的（例如 4115450 -> 影之刃零），而修改器站只有
+    英文标题，所以中文名搜不到时必须换成英文名再搜一次。
+    """
+    if not re.fullmatch(r"\d+", appid or ""):
+        return ""
+    st = engine.load_state() or {}
+    cache = st.get("names_en") if isinstance(st.get("names_en"), dict) else {}
+    if cache.get(appid):
+        return cache[appid]
+    try:
+        code, body = engine.http_get(
+            "https://store.steampowered.com/api/appdetails?appids=%s&l=english&cc=us" % appid,
+            retries=2)
+        if code == 200:
+            d = json.loads(body.decode("utf-8", "replace")).get(appid) or {}
+            nm = ((d.get("data") or {}).get("name")) or ""
+            if nm:
+                cache[appid] = nm
+                st["names_en"] = cache
+                engine.save_state(st)
+                return nm
+    except Exception:
+        pass
+    return ""
+
+
+def trainer_search(kw, appid=""):
+    """先按关键词搜；没结果且给了 appid 时，用英文名兜底再搜一次。"""
+    tried, results = [], []
+    if kw:
+        tried.append(kw)
+        results = trainer_manager.search(kw)
+    if not results and appid:
+        en = english_name(appid)
+        if en and en not in tried:
+            tried.append(en)
+            results = trainer_manager.search(en)
+    return tried, results
+
+
 def fetch_meta(appids, limit=12):
     """给列表补名称和封面：查 Steam 商店接口，名称记进 state，封面落到本地缓存。
 
@@ -916,13 +959,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(workshop_watch.status())
         if p == "/api/trainer-search":
             kw = (q.get("q") or [""])[0].strip()
-            if not kw:
-                return self._json({"error": "缺少 q 参数"}, 400)
+            aid = (q.get("appid") or [""])[0].strip()
+            if not kw and not aid:
+                return self._json({"error": "缺少 q 或 appid 参数"}, 400)
             try:
-                rows = trainer_manager.search(kw)
+                tried, rows = trainer_search(kw, aid)
             except Exception as e:
                 return self._json({"error": "搜索失败：%s" % e}, 502)
-            return self._json({"query": kw,
+            return self._json({"query": kw, "appid": aid, "tried": tried,
                                "results": [{"title": t, "url": u} for t, u in rows]})
         if p == "/api/trainer-detail":
             url = (q.get("url") or [""])[0].strip()
