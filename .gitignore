@@ -1,0 +1,49 @@
+# ---- 构建产物 ----
+dist/
+dist_new/
+build/
+build_new/
+__pycache__/
+*.pyc
+
+# ---- 内核与客户端包：不分发，需自备 ----
+# payload/ 里是第三方内核 DLL 与 Steam 客户端包，体积大且不适合公开分发
+payload/
+payload.zip
+
+# ---- 本地数据：清单 / 备份 / 修改器 ----
+# 含已入库游戏的 lua 与 manifest，属个人数据
+backup/
+steam-backup-*/
+trainers/
+
+# ---- 运行时状态（可能含 API Key、本地 Steam 路径）----
+config.json
+state.json
+_manifest_watch.json
+_*.json
+webui.log
+crash.log
+
+# ---- 测试产物：保留 *.py 与 fakesteam 夹具 ----
+_check/pkg/
+_check/*.png
+_check/_*.*
+_check/_edgeprof_*/
+
+# ---- 打包残留 ----
+skill/*.zip
+
+# ---- 工具工作区：含工作记忆与密钥记录，禁止上传 ----
+/.workbuddy/
+
+# ---- 早期 skill 打包副本：含内核 DLL，不上传 ----
+skill/
+
+# ---- 构建/测试日志（含本机路径）----
+_check/*.log
+_check/*.txt
+
+# ---- 根目录 skill 包（含内核 DLL）----
+/steam-unlock-skill.zip
+*.zip

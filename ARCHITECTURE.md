@@ -1,0 +1,266 @@
+# Steam Unlock — 结构 / 契约 / 验证说明
+
+写给后续接手的人或 AI：改之前先读这里，改完按 §9 自检。
+所有路径都相对仓库根 `C:\Project\steam_unlock`。
+
+---
+
+## 0. 一句话架构
+
+本地 HTTP 服务（`agent.py`，只监听 `127.0.0.1`）+ 原生窗口外壳（`app_web.py`，pywebview/WebView2）+ 纯静态前端（`webui/`）。
+**业务全在后端**，前端只取数、渲染、交互；前端不含任何 Steam 逻辑。
+
+## 1. 给 AI 的操作守则
+
+1. 改后端能力：`agent.py` 加函数 → `Handler.do_GET/do_POST` 加路由 → `_check/api_smoke.py` 加检查 → `webui/app.js` 用 `api()` 调。
+2. 改界面：只动 `webui/index.html` + `app.css`（必要时 `app.js`）。**不要改 §5 里列的元素 id**，测试脚本和逻辑都靠它们。
+3. 改窗口行为（尺寸 / DPI / 图标 / 回退链）：`app_web.py`。
+4. 改客户端目标版本：换 `payload/steam_client_win64_2026_05.manifest`（`version` + 包列表）后重跑 `build.bat`。
+5. 改内核文件：`payload/*.dll`（`build.bat` 会重新生成 `payload.zip`）。
+6. 任何 `.bat` 必须 **CRLF** 换行（见 §8 坑 #1）。
+7. 绝不要 `taskkill` 用户正在运行的 Steam；也不要让测试指向真实 Steam 目录（用 §9 的沙箱环境变量）。
+
+## 2. 目录地图
+
+| 路径 | 职责 | 状态 |
+|---|---|---|
+| `agent.py` | 入口 + HTTP 服务 + 全部业务胶水：探测 Steam 目录、装内核、job 队列、已入库列表、封面/名称缓存、客户端版本回退、修改器 job / 已下载列表 / 打开 / 删除、静态文件服务、来源校验 | 在用 |
+| `app_web.py` | 窗口外壳：DPI 感知、按工作区裁剪并居中、设图标；pywebview → Edge `--app` → 默认浏览器 三级回退 | 在用 |
+| `webui/index.html` | 页面骨架（主页 / 已入库 / 下载 / 日志 dock / 弹层 / toast） | 在用 |
+| `webui/app.css` | Fluent 浅色主题、布局、卡片、表格行、日志 dock | 在用 |
+| `webui/app.js` | 前端逻辑：取数、渲染、轮询、日志、弹层、深链 | 在用 |
+| `webui/icons.js` | 内联 SVG 图标表，`data-ico="name"` 引用 | 在用 |
+| `steam_manifest_cli.py` | 引擎（`agent.py` 里 `import ... as engine`）：lua 生成、清单下载、公开密钥库、`state.json`、CLI（`--update-all` / `--lock` / `--unlock`） | 在用 |
+| `steam_client.py` | Steam 客户端整包拉取 / 校验 / 覆盖 / 备份 / 回滚（官方 CDN） | 在用 |
+| `workshop_watch.py` | 工坊 / 更新清单自动修补线程：扫 `content_log` 的 `Failed to get manifest request code`，把 depot+gid 补进 depotcache（`agent.main()` 启动时自动开） | 在用 |
+| `trainer_manager.py` | 修改器检索/下载：抓 FLiNG 官网公开页（搜索 → 详情 → 直链 → 落盘）。`fetch(url, outdir, pick=0, progress=None)` 流式下载（256 KB 一块），`progress(done, total)` 用于前端进度条；zip 自动解压。**自建实现，不含 GPL 代码** | 在用 |
+| `payload/` | 内核 `OpenSteamTool.dll` `dwmapi.dll` `xinput1_4.dll` + `steam.cfg` + 目标客户端 manifest | 在用 |
+| `extension/` | 浏览器扩展；`extension/icons/icon.ico` 同时是窗口图标来源 | 在用 |
+| `build.bat` `SteamUnlock.spec` `SteamUnlock.manifest` | 打包（PyInstaller onefile、UAC admin、DPI manifest） | 在用 |
+| `start.bat` `update_all.bat` `download_manifest.bat` | 启动 / 一键更新 / 清单下载脚本 | 在用 |
+| `_check/` | 验证脚本与截图产物（见 §9） | 在用 |
+| `dist/` `build/` | 打包产物与中间文件 | 产物 |
+| `backup/` | 客户端回退时生成的备份（`BASE_DIR/backup/<时间戳>/`） | 产物 |
+
+## 3. 启动与数据流
+
+```
+agent.main()
+  ├─ apply_saved_steam_dir()        # SM_STEAM_DIR → config.json → state.json → 自动探测
+  ├─ engine.configure_paths(...)     # 重算 depotcache / lua / stplug-in 路径
+  ├─ workshop_watch.start()          # 工坊/更新清单自动修补线程（失败不影响启动）
+  ├─ ThreadingHTTPServer(127.0.0.1:PORT)
+  └─ app_web.run(srv)               # SU_NO_GUI=1 时跳过，只跑服务
+```
+
+- 前端所有请求都是**同源** `http://127.0.0.1:<PORT>/...`。
+- 耗时操作走 job 队列：`POST` 立刻返回 `{"job": "<id>"}`，前端轮询 `GET /api/job?id=<id>` 直到 `state` 变成 `done` / `error`。
+- 前端 JS 异常通过 `POST /api/client-log` 回传，写进 `BASE_DIR/webui.log`（打包后没有控制台，只能靠它）。
+
+## 4. HTTP 接口契约
+
+### GET
+
+| 路由 | 返回 |
+|---|---|
+| `/` `/index.html` `/go` | `webui/index.html` |
+| `/webui/<rel>` | 静态文件；后缀白名单 `.html .css .js .svg .png .jpg .ico`；含 `..` 一律 404 |
+| `/api/cover/<appid>.jpg` | `STATE_DIR/covers/<appid>.jpg`；appid 必须纯数字，否则 404 |
+| `/api/health` | 见下方 health 结构 |
+| `/api/inspect?appid=` | 单个 appid 的本地状态（`inspect()`） |
+| `/api/list` | 已入库数组（`list_rows()`，按 lua mtime 倒序） |
+| `/api/meta?appids=a,b,c` | `{appid: {name, cover}}`，单次最多 12 个，缺名称/封面时才联网 |
+| `/api/job?id=` | `{id, appid, kind, state, log[], summary, error, progress, total}`；不存在 404。`kind` = `unlock` \| `client` \| `trainer`；`trainer` 任务里 `progress.done` / `total` 是字节数，`summary` 是 `trainer_manager.fetch()` 的返回值 |
+| `/api/workshop-watch` | 清单修补线程状态：`{enabled, running, fixed, failed, scans, since_h, events[]}`；`events` 每项 `{t, kind: fixed\|failed\|error, msg, app?, depot?, gid?, kb?, attempt?, why?}` |
+| `/api/trainer-search?q=` | 按关键词搜修改器：`{query, results: [{title, url}]}`；缺 `q` 返回 400，抓取失败 502 |
+| `/api/trainer-detail?url=` | 解析详情页：`{title, version, downloads: [{name, url, kind}]}`，`kind` = `exe\|zip\|archive`。**只接受 `https://flingtrainer.com/...`**，其它 400。冷启动约 5–8 秒（并发解析 10 条下载链），同页 10 分钟内命中内存缓存（<100 ms） |
+| `/api/trainer-list` | 已下载修改器数组（`trainer_rows()`，按目录 mtime 倒序），每行 `{name, path, size, files, mtime}`；`name` 是 `BASE_DIR/trainers/` 下的一级目录名，`files` 是目录内文件数 |
+
+`/api/health`：
+
+```jsonc
+{
+  "ok": true, "port": 8737,
+  "steam_dir": "...", "steam_ok": true,
+  "lua_dir": "...", "cache_dir": "...",
+  "admin": false, "steam_running": false,
+  "kernel": { "steam_dir": "...", "steam_ok": true, "cfg": true, "ready": true,
+              "files": [{ "name": "OpenSteamTool.dll", "present": true,
+                          "same": true, "size": 123, "payload_missing": false }] },
+  "key":    { "has_key": true, "masked": "abcdef0123…9f0a", "age_h": 3.2,
+              "valid": true, "msg": "有效" },
+  "client": { "target": { "version": "1779486452", "built": "2026-05-22",
+                          "packages": [...], "total_bytes": 354245203 },
+              "current": "17xxxxxxxxx", "current_built": "2026-xx-xx",
+              "backup": "<最近一次备份目录或空>" }
+}
+```
+
+`/api/list` 每行（`inspect()` + `cover`）：
+
+```jsonc
+{ "appid": "1942280", "lua": true, "lua_path": "...",
+  "depots": 4, "manifests": 3,
+  "acf": { "stateflags": 4, "size": 123456 } | null,
+  "installed": true, "name": "...", "buildid": "...", "mtime": 1730000000.0,
+  "cover": "/api/cover/1942280.jpg" }   // 没缓存封面时为 ""
+```
+
+### POST
+
+所有 POST 先过 `Handler._origin_ok()`，不通过返回 `403 {"error": "来源不被允许"}`。
+
+| 路由 | 请求体 | 返回 |
+|---|---|---|
+| `/api/install-kernel` | `{write_cfg: bool, close_steam: bool}` | `{ok, steps[], kernel}` |
+| `/api/steam-dir` | `{steam_dir}` | `{ok, msg, steam_dir}` |
+| `/api/key` | `{apikey}`（76 位 hex，会联网校验） | `{ok, msg}` |
+| `/api/unlock` | `{target \| appid, apikey?}` | `{job, appid}`；参数错 400；没 Key 返回 200 + `{error}` |
+| `/api/remove` | `{appid}` | `{ok, steps[]}`（只删 lua，清单保留） |
+| `/api/client-restore` | `{}` | `{job}`（`kind: "client"`，`progress.done` / `total`） |
+| `/api/client-rollback` | `{}` | `{ok, steps[]}` |
+| `/api/client-log` | `{level, message}` | `{ok: true}` |
+| `/api/workshop-watch` | `{enabled: bool}` | 同 GET 的状态结构（用于开关监听，不重启线程） |
+| `/api/trainer-get` | `{url, pick?: 0}` | `{job}`（`kind: "trainer"`，`progress.done` / `total` 为字节数，`log[]` 含大小与落盘位置，`summary` = `fetch()` 返回值）；`url` 同样只接受 flingtrainer.com，其它 400。落盘目录固定 `BASE_DIR/trainers/<文件名去后缀>/`，zip 自动解压。**不要同步等待**，前端按 job 轮询 |
+| `/api/trainer-remove` | `{name}` | `{ok, steps[]}`；`name` 必须是 `BASE_DIR/trainers/` 下的一级目录名（含 `..`、分隔符或不存在 → `ok: false`） |
+| `/api/trainer-open` | `{name}` | `{ok, msg}`；同上路径限制，用 `os.startfile` 打开目录 |
+
+`_origin_ok()` 规则（**改这里要格外小心，见 §8 坑 #2**）：
+无 `Origin` → 放行；`chrome-extension://` / `moz-extension://` / `https://store.steampowered.com` → 放行；
+其余必须 `Host` 是回环（`127.0.0.1` / `localhost` / `[::1]`）**且** `Origin` 与 `http(s)://<Host>` 完全一致。
+
+## 5. 前端契约
+
+`app.js` 用 `const $ = id => document.getElementById(id)` 取元素，以下 id 不要随意改名：
+
+- 顶栏：`logo` `nav`（`[data-page="home"|"lib"|"dl"]`）`svcDot` `svcText` `btnRefresh`
+- 添加游戏：`appInput` `btnGo` `bJob` `addProgress` `result` `resultIco` `resultText`
+- 内核：`cardKernel` `bKernel` `vDir` `dirRow` `dirInput` `btnDir` `dAdmin` `bAdmin` `dSteam` `bSteam` `fileList` `btnKernel` `btnKernelText` `tgCfg` `tgKill`
+- API Key：`cardKey` `bKey` `vKey` `vKeyTime` `keyInput` `btnKey` `keyLink` `bm`
+- 客户端：`cardClient` `vClient` `btnClient` `btnClientText` `btnRollback` `clientProgress`
+- 已入库：`page-lib` `stAll` `stInstalled` `stTodo` `libSummary` `btnReload` `segFilter`（`data-filter`: all/installed/missing/todo）`searchInput` `segSort`（`data-sort`: recent/name/size）`libList` `libEmpty` `libEmptyText`
+- 下载：`page-dl` `cardTrainer` `bTrainer` `trInput` `btnTrSearch` `trProgress` `trResults` `trFiles` `trEmpty` `trEmptyText` `cardTrDone` `trDoneSum` `trDone` `trDoneEmpty` `cardWatch` `bWatch` `tgWatch` `wFixed` `wFailed` `wScans` `wEvents`
+- 日志：`logdock` `logCount` `btnAuto` `btnCopy` `btnClear` `btnExpand` `logScroll`
+- 弹层 / 提示：`modal` `modalIco` `modalTitle` `modalText` `modalInfo` `modalCancel` `modalOk` `toasts`
+
+其它约定：
+
+- 图标：`<span data-ico="name" data-size="15"></span>`，由 `hydrateIcons()` 填充。可用名（`icons.js`）：
+  `plus cpu key download refresh undo trash copy chevronDown chevronUp list grid check checkCircle alert xCircle info search sort image folder external play x shield package bookmark clock terminal gamepad lock user`
+- 任何插进 `innerHTML` 的文本必须过 `esc()`。
+- 开关状态读 `aria-checked`（`tgCfg` / `tgKill` / `tgWatch`），安装内核时作为 `write_cfg` / `close_steam` 提交；`tgWatch` 提交给 `/api/workshop-watch`。
+- 已入库行有 `data-act="trainer"` 按钮，点击后 `openTrainerFor()` 跳到下载页并把游戏名预填进 `trInput`。
+- `switchPage()` 负责切换 `page-home` / `page-lib` / `page-dl` 的 `hidden` 与 `nav` 的 `.is-active`（**别在别处只改 `hidden`**，否则导航高亮会不同步）；进入 `dl` 时自动 `loadTrainers()` + `refreshWorkshop()`。
+- 只有 `.main` 滚动；日志 dock 用 `grid-template-rows: auto 0fr → auto 1fr` 展开，高度量 `.log-body`（不是 `.log-scroll`）。
+- 深链：`/go?appid=<id>` 预填并自动入库；`/?page=lib` 直接打开已入库页；`/?page=dl` 打开下载页，`/?page=dl&q=<关键词>` 打开并自动搜索。
+
+## 6. 环境变量与路径
+
+| 变量 | 作用 |
+|---|---|
+| `SU_PORT` | 服务端口，默认 `8737` |
+| `SU_NO_GUI=1` | 只起服务，不开窗口（`api_smoke.py` / `web_shot.py` 用） |
+| `SU_NO_WINDOW=1` | 不开 pywebview，用默认浏览器打开页面 |
+| `SM_STEAM_DIR` | 覆盖 Steam 目录（测试指向 `_check/fakesteam`） |
+| `SM_DEPOTCACHE_DIR` `SM_LUA_DIR` `SM_STPLUGIN_DIR` | 覆盖引擎的三个派生目录 |
+| `USERPROFILE` | 决定 `engine.STATE_DIR`（`~/.workbuddy/steam-manifest-cli`）。**测试必须改**，否则会污染真实 state 与封面缓存 |
+
+> `agent.py` 文件头 docstring 里写的 `SU_NO_BROWSER` 已失效，实际开关是 `SU_NO_GUI` / `SU_NO_WINDOW`。
+
+源码 vs 冻结（`agent.py` 顶部）：
+
+- `BUNDLE_DIR = sys._MEIPASS or HERE` —— 只读资源：`webui/`、`payload.zip`、`extension/icons/icon.ico`
+- `BASE_DIR = exe 所在目录 or HERE` —— 可写：`config.json`、`webui.log`、`crash.log`、`backup/`
+- `PAYLOAD`：源码模式是 `./payload`；冻结模式把 `payload.zip` 解到 `BUNDLE_DIR/_payload`
+  （不能把散装 `dwmapi.dll` / `xinput1_4.dll` 直接交给 PyInstaller，同名系统 DLL 会被提到包根遮蔽真实系统 DLL）
+
+## 7. 落盘文件
+
+| 文件 | 内容 |
+|---|---|
+| `BASE_DIR/config.json` | `{steam_dir}` |
+| `STATE_DIR/state.json` | `{apikey, key_saved_at, names: {appid: name}, steam_dir}` |
+| `STATE_DIR/covers/<appid>.jpg` | 封面本地缓存（Steam 商店 `header_image`） |
+| `STATE_DIR/client_pkgs/` | 客户端包下载缓存 |
+| `BASE_DIR/backup/<时间戳>/` | 客户端覆盖前的备份（供「回滚上次」） |
+| `BASE_DIR/trainers/<名>/` | 下载的修改器（`/api/trainer-get` 落盘），单 exe 或解压后的 zip；也是 `/api/trainer-list` / `/api/trainer-open` / `/api/trainer-remove` 的操作对象（只认一级目录） |
+| `BASE_DIR/webui.log` | 前端 JS 报错回传 |
+| `BASE_DIR/crash.log` | 窗口启动失败时的 traceback |
+
+## 8. 打包
+
+`build.bat`（**必须 CRLF**）：
+
+1. 没有 PyInstaller 就 `pip install --upgrade pyinstaller`
+2. 重新生成 `payload.zip`（只含 `OpenSteamTool.dll` `dwmapi.dll` `xinput1_4.dll` `steam.cfg` `steam_client_win64_2026_05.manifest`）
+3. `python -m PyInstaller --noconfirm --clean --onefile --windowed --name SteamUnlock --uac-admin --manifest SteamUnlock.manifest --icon extension\icons\icon.ico --add-data "payload.zip;." --add-data "extension\icons\icon.ico;extension\icons" --add-data "webui;webui" --hidden-import webview agent.py`
+
+pywebview / pythonnet 自带 PyInstaller hook（`webview.__pyinstaller`、`pythonnet._pyinstaller`），`webview/lib`、`webview/js`、`Python.Runtime.dll` 会自动收集，不用手写 `datas`。
+产物：`dist\SteamUnlock.exe`（约 51 MB，单文件，可直接分发）。
+
+### 已知坑
+
+1. **`.bat` 必须是 CRLF。** LF-only 时 cmd.exe 解析不了 `^` 续行和多行 `if (...)`，会报 `'ile' is not recognized` / `'n' is not recognized` / `'import' is not recognized` 之类的怪错，看起来像打包脚本坏了。改完 `.bat` 记得转 CRLF。
+2. **WebView2 的同源 POST 会带 `Origin` 头。** 只放行扩展和商店域会让界面里**所有按钮**返回 403「来源不被允许」。必须允许「回环 Host + 同源」，同时把 Host 限死在回环以防 DNS 重绑定。
+3. **pywebview 的 `width/height` 是逻辑像素，且不会自己避开任务栏。** 实际尺寸由 `app_web._decorate()` 用 `SetWindowPos` 按物理像素设置：`min(PREF*dpr, 工作区-MARGIN)`，下限 `MIN*dpr`，并居中。`min_size` 用 `_logical_min()`。
+4. **pywebview 6.x 的 `create_window` 没有 `icon` 参数。** 图标靠 `LoadImageW` + `WM_SETICON`（`_set_icon`）。
+5. **无头 Edge 截图里 CSS transition 不会走完**（`--virtual-time-budget`），颜色/状态圆点可能显示成灰色。这是截图假象，用 `--dump-dom` 核对 class 即可。
+6. **WebView2 用 DirectComposition 绘制，`PrintWindow` 常返回全黑。** 要截真实窗口请用桌面 `BitBlt`（`frozen_window.screen_capture()`），必要时临时 `HWND_TOPMOST`，截完恢复 `HWND_NOTOPMOST`。
+7. **输出被管道缓冲会看起来"卡住"。** 跑测试时重定向到文件或加 `-u`；`web_func.py` 因此把进度写进 `_check/_webfunc.log`。
+8. **`--dump-dom` 输出是 UTF-8**，按字节读再 decode，别用默认 gbk。
+9. **装内核 / 客户端回退要求 Steam 完全退出。** Steam 在跑时 `install_kernel` 会拒绝并返回步骤日志，这是正确行为，测试要接受这个结果而不是去杀进程。
+10. **封面与名称缓存写在 `STATE_DIR`**（受 `USERPROFILE` 影响），测试不改 `USERPROFILE` 就会污染真实缓存。
+
+## 9. 验证
+
+沙箱环境（所有脚本都已内置，**不要**指向真实 Steam）：
+
+```
+SM_STEAM_DIR = _check/fakesteam
+USERPROFILE  = _check/home
+```
+
+| 命令 | 覆盖 | 当前基线 |
+|---|---|---|
+| `python _check/api_smoke.py` | 进程内起服务（端口 8807）：静态资源、目录穿越、health/list/meta/inspect/job、来源矩阵、写操作拒绝、修改器搜索/详情/下载域名校验、已下载列表、打开/删除越界、工坊状态、下载任务走 job 队列（用假 `fetch` 验证 `progress`） | `PASS 36~37 / FAIL 0`（「封面可取」只在列表首行已有封面缓存时才跑，所以总数会差 1） |
+| `python _check/web_shot.py [tag]` | 无头 Edge 按 6 档尺寸/DPR + `?page=lib` + `?page=dl`（常规与最小宽度各一张）截图，输出 `_check/w_<tag>_{default,min,narrow,wide,dpr175,dpr200,lib,dl,dlmin}.png`，末尾 `ALL_OK` | 全部 OK，无横向滚动 |
+| `python _check/web_func.py` | 真开 pywebview 窗口（端口 8805），`evaluate_js` 点遍主要动作；进度写 `_check/_webfunc.log`，240s 看门狗 | `PASS 32 / FAIL 0` |
+| `python _check/frozen_window.py [tag]` | 启动 `dist\SteamUnlock.exe`（端口 8810），核对窗口矩形在工作区内、图标已设、WebView2 进程在跑，BitBlt 截屏 | 窗口在工作区内、图标正常 |
+| `python _check/test_client.py` | 客户端清单解析 / 真实 CDN 下载 / 覆盖 / 回滚（只写临时目录） | 全 PASS |
+
+`web_shot.py` 的 6 档：default 1147×803 dpr1、min 520×460、narrow 700×560、wide 1920×1032、dpr175、dpr200；另有 `lib` / `dl` / `dlmin` 三张页面截图。
+`web_func.py` 覆盖：窗口位置/尺寸/图标/DPR、图标已注入、无横向滚动、降级按钮无需滚动可见、客户端确认弹层与取消、开关、折叠面板、内核安装（接受「Steam 正在运行」拒绝）、日志展开收起、添加游戏、列表/封面/占位、筛选、搜索、移除、下载页可打开、已下载列表与后端一致、下载页无横向滚动、列表「修改器」入口跳到下载页并预填、`/go?appid=` 深链、`webui.log` 无 JS 报错。
+
+注意：
+
+- `web_func.py` 直接起服务、不走 `agent.main()`，所以**不会调用 `workshop_watch.start()`**，下载页的工坊徽标显示「未启动」是预期结果，不是 bug。
+- 测试**不真实下载**第三方修改器（`api_smoke` 把 `trainer_manager.fetch` 换成假实现）；真实下载只在用户在界面上点「下载」时发生。
+
+历史脚本（Qt 时代，仅供参考）：`ui_check.py` `ui_test.py` `ui_manage.py` `diag_*.py` `bench_*.py` `smoke_webview.py` `shot_client.py` `probe_size.py` `font_test.py`。
+其中 `import app_gui` / `su_ui.*` 的那几个**已无法运行**（旧 Qt 界面 `su_ui/` 与 `app_gui.py` 已删除），保留只为看历史做法，不要当成验证手段。
+
+### 改动后自检清单
+
+1. `.bat` 是 CRLF；`build.bat` 能跑通（`dist\SteamUnlock.exe` 重新生成）。
+2. `python _check/api_smoke.py` → `FAIL 0`。
+3. `python _check/web_shot.py <tag>` → `ALL_OK`，6 档截图里没有横向滚动、没有内容被裁掉。
+4. 动了交互就跑 `python _check/web_func.py` → `FAIL 0`。
+5. 动了打包或窗口外壳就重跑 `build.bat` + `python _check/frozen_window.py`。
+6. 清掉测试产物：`dist/webui.log`、`_check/_edgeprof_*`、`_check/_webfunc.*`。
+7. 没有动到真实 Steam 目录，也没有杀用户的 Steam。
+
+## 10. 常见改动落点速查
+
+| 想做的事 | 改哪 |
+|---|---|
+| 新增一个后端能力 | `agent.py`（函数 + 路由）→ `api_smoke.py` → `app.js`（`api()` 调用 + 渲染） |
+| 调布局 / 主题 / 间距 | `webui/app.css`（`.grid2` ≥900px 两列；`.card-body` gap 14；`.col` 右列容器） |
+| 加/改页面元素 | `webui/index.html`（保持 §5 的 id 契约）+ `app.js` |
+| 加图标 | `webui/icons.js` 里加一个 SVG 项，再用 `data-ico` 引用 |
+| 改窗口尺寸 / 最小尺寸 / 边距 | `app_web.py` 的 `PREF_W/PREF_H`、`MIN_W/MIN_H`、`MARGIN` |
+| 换客户端目标版本 | `payload/steam_client_win64_2026_05.manifest` → 重跑 `build.bat` |
+| 换内核 DLL | `payload/*.dll` → 重跑 `build.bat` |
+| 改 lua / 清单 / 密钥库逻辑 | `steam_manifest_cli.py`（注意 `agent.py` 通过 `engine.*` 调用） |
+| 改客户端下载 / 覆盖 / 回滚 | `steam_client.py` |
+| 改修改器抓取 / 下载 / 落盘 | `trainer_manager.py`（`agent.py` 通过 `trainer_manager.*` 调用，job 逻辑在 `agent.py` 的 `start_trainer_get` / `_run_trainer`） |
+| 改下载页（修改器卡片 / 已下载列表 / 工坊面板） | `webui/index.html` + `webui/app.css`（`.tlist` `.trow` `.tfiles` `.evt`）+ `webui/app.js`（`/* 修改器 / 下载 */` 与 `/* 工坊自动修补 */` 两段） |

@@ -1,0 +1,129 @@
+{
+ "unit": {
+  "jpeg_bytes": 2252,
+  "fetch_name": "Store Name 4242",
+  "fetch_cover_saved": true,
+  "name_in_state": "Store Name 4242",
+  "miss_stays_empty": true,
+  "cached_no_network": true,
+  "cover_file_in_list": true,
+  "limit": 2
+ },
+ "rows": 30,
+ "titles": [
+  "商店名 100029",
+  "商店名 100028",
+  "商店名 100026",
+  "商店名 100027",
+  "商店名 100025",
+  "商店名 100024"
+ ],
+ "summary": "30 个游戏 · 10 已安装",
+ "filters": {
+  "all": "全部 30",
+  "installed": "已安装 10",
+  "missing": "未安装 20",
+  "todo": "待补全 10"
+ },
+ "sorts": {
+  "recent": "最近更新",
+  "name": "名称",
+  "size": "体积"
+ },
+ "covers": 27,
+ "placeholders": 3,
+ "cover_size": [
+  [
+   96,
+   54
+  ]
+ ],
+ "row_h": [
+  76,
+  76,
+  76
+ ],
+ "row_min": [
+  373,
+  76
+ ],
+ "missing_meta_after": [],
+ "h_scroll_needed": false,
+ "btn_visible": [
+  [
+   true,
+   true
+  ],
+  [
+   true,
+   true
+  ],
+  [
+   true,
+   true
+  ]
+ ],
+ "scroll": {
+  "viewport_h": 451,
+  "widget_h": 2460,
+  "hint_h": 2460,
+  "min_h": 2460,
+  "vbar_max": 2009,
+  "visible_rows": 5
+ },
+ "bar_min_w": 558,
+ "filter_missing": 20,
+ "filter_installed": 10,
+ "filter_todo": 10,
+ "filter_all": 30,
+ "sort_name": [
+  "商店名 100000",
+  "商店名 100001",
+  "商店名 100002"
+ ],
+ "sort_size": [
+  "商店名 100027",
+  "商店名 100024",
+  "商店名 100021"
+ ],
+ "sort_recent": [
+  "商店名 100029",
+  "商店名 100028",
+  "商店名 100026"
+ ],
+ "narrow_window": [
+  520,
+  460
+ ],
+ "narrow_h_scroll_needed": false,
+ "narrow_bar_fits": true,
+ "narrow_buttons_visible": [
+  [
+   true,
+   true
+  ],
+  [
+   true,
+   true
+  ],
+  [
+   true,
+   true
+  ]
+ ],
+ "narrow_row_h": [
+  76,
+  76,
+  76
+ ],
+ "update_no_key_logged": true,
+ "row_enabled_after_fail": true,
+ "remove_ok": true,
+ "rows_after_remove": 29,
+ "icons_refresh_ok": true,
+ "empty_visible": true,
+ "empty_text": "还没有入库任何游戏。到「主页」贴个链接就能添加。",
+ "bar_disabled_when_empty": true,
+ "home_active": true,
+ "home_rows_ok": true
+}

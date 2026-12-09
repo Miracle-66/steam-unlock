@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Steam Unlock</title>
+<link rel="stylesheet" href="/webui/app.css">
+</head>
+<body>
+<div class="app" id="app">
+
+  <!-- ───────────── 顶栏 ───────────── -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" id="logo"></div>
+      <div class="brand-text">
+        <div class="brand-name">Steam Unlock</div>
+        <div class="brand-sub">贴个链接，一键入库</div>
+      </div>
+    </div>
+
+    <nav class="seg" id="nav" role="tablist">
+      <span class="seg-ind"></span>
+      <button class="seg-btn is-active" data-page="home" role="tab">主页</button>
+      <button class="seg-btn" data-page="lib" role="tab">已入库</button>
+      <button class="seg-btn" data-page="dl" role="tab">下载</button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="svc"><i class="dot ok" id="svcDot"></i><span id="svcText">服务运行中</span></span>
+      <button class="icon-btn" id="btnRefresh" title="刷新状态" aria-label="刷新状态"></button>
+    </div>
+  </header>
+
+  <!-- ───────────── 内容区（只有这里滚动） ───────────── -->
+  <main class="main" id="main">
+
+    <!-- 主页 -->
+    <div class="page" id="page-home">
+
+      <section class="card" id="cardAdd">
+        <div class="card-head">
+          <span class="card-ico" data-ico="plus"></span>
+          <h2 class="card-title">添加游戏</h2>
+          <span class="badge idle" id="bJob">空闲</span>
+        </div>
+        <div class="card-body">
+          <div class="field-row">
+            <input class="input" id="appInput" spellcheck="false" autocomplete="off"
+                   placeholder="粘贴 Steam 商店链接，或直接填 appid（如 1942280）">
+            <button class="btn btn-primary" id="btnGo"><span data-ico="play"></span>开始入库</button>
+          </div>
+          <div class="progress" id="addProgress" hidden><i></i></div>
+          <div class="result" id="result" hidden>
+            <span class="result-ico" id="resultIco"></span>
+            <div class="result-text" id="resultText"></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid2" id="grid2">
+
+        <!-- 内核管理 -->
+        <section class="card" id="cardKernel">
+          <div class="card-head">
+            <span class="card-ico" data-ico="cpu"></span>
+            <h2 class="card-title">内核管理</h2>
+            <span class="badge bad" id="bKernel">未安装</span>
+          </div>
+          <div class="card-body">
+            <dl class="kv">
+              <div class="kv-row">
+                <dt>Steam 目录</dt>
+                <dd class="mono wrap" id="vDir">—</dd>
+              </div>
+              <div class="kv-row" id="dirRow" hidden>
+                <dd class="full">
+                  <div class="field-row">
+                    <input class="input" id="dirInput" spellcheck="false"
+                           placeholder="自动探测失败：粘贴含 steam.exe 的文件夹路径">
+                    <button class="btn btn-ghost" id="btnDir">保存目录</button>
+                  </div>
+                </dd>
+              </div>
+              <div class="kv-row">
+                <dt>运行环境</dt>
+                <dd class="chips">
+                  <span class="chip"><i class="dot" id="dAdmin"></i><span id="bAdmin">—</span></span>
+                  <span class="chip"><i class="dot" id="dSteam"></i><span id="bSteam">—</span></span>
+                </dd>
+              </div>
+            </dl>
+
+            <div class="sub-label">内核文件</div>
+            <ul class="files" id="fileList"></ul>
+
+            <button class="btn btn-primary" id="btnKernel">
+              <span data-ico="download"></span><span id="btnKernelText">安装 / 修复内核</span>
+            </button>
+
+            <div class="toggles">
+              <button class="switch-row" id="tgCfg" role="switch" aria-checked="true">
+                <span class="switch-text"><b>同时冻结 Steam 更新</b><em>写入 steam.cfg，防止内核被更新覆盖</em></span>
+                <span class="switch"></span>
+              </button>
+              <button class="switch-row" id="tgKill" role="switch" aria-checked="false">
+                <span class="switch-text"><b>Steam 运行时自动关闭</b><em>安装前先结束正在运行的 Steam</em></span>
+                <span class="switch"></span>
+              </button>
+            </div>
+
+          </div>
+        </section>
+
+        <div class="col">
+        <!-- API Key -->
+        <section class="card" id="cardKey">
+          <div class="card-head">
+            <span class="card-ico" data-ico="key"></span>
+            <h2 class="card-title">API Key</h2>
+            <span class="badge bad" id="bKey">未设置</span>
+          </div>
+          <div class="card-body">
+            <dl class="kv">
+              <div class="kv-row"><dt>当前 Key</dt><dd class="mono" id="vKey">—</dd></div>
+              <div class="kv-row"><dt>保存时间</dt><dd id="vKeyTime">—</dd></div>
+            </dl>
+
+            <div class="field-row">
+              <input class="input" id="keyInput" spellcheck="false" autocomplete="off"
+                     placeholder="粘贴 76 位十六进制 Key">
+              <button class="btn btn-primary" id="btnKey">保存</button>
+            </div>
+
+            <p class="link-line">
+              没有 Key？<a id="keyLink" href="#" target="_blank" rel="noreferrer">到 ManifestHub 免费领取<span data-ico="external" data-size="14"></span></a>
+            </p>
+            <p class="hint">有效期 24 小时。已下过清单的游戏无需 Key，仅新增或更新游戏时需要。</p>
+
+            <div class="divider"></div>
+
+            <details class="fold">
+              <summary class="bookmark-head">
+                <span class="card-ico sm" data-ico="bookmark"></span>
+                <b>书签小工具</b>
+                <span class="fold-hint">拖到书签栏，任意游戏页面一键入库</span>
+                <span class="fold-chev" data-ico="chevronDown" data-size="15"></span>
+              </summary>
+              <p class="hint">把下面这行拖到浏览器书签栏，以后在任意 Steam 游戏页面点它即可直接入库。</p>
+              <code class="bookmark-code" id="bm"></code>
+            </details>
+          </div>
+        </section>
+
+        <!-- Steam 客户端 -->
+        <section class="card" id="cardClient">
+          <div class="card-head">
+            <span class="card-ico" data-ico="package"></span>
+            <h2 class="card-title">Steam 客户端</h2>
+          </div>
+          <div class="card-body">
+            <div class="client-text" id="vClient">客户端版本：检测中…</div>
+            <div class="client-actions">
+              <button class="btn btn-ghost" id="btnClient">
+                <span data-ico="package"></span><span id="btnClientText">回退到 2026-05 客户端</span>
+              </button>
+              <button class="btn btn-quiet" id="btnRollback" disabled>
+                <span data-ico="undo"></span>回滚上次
+              </button>
+            </div>
+            <div class="progress" id="clientProgress" hidden><i></i></div>
+            <p class="hint">从 Steam 官方 CDN 拉 2026-05 稳定版覆盖当前客户端；被改写的文件会先备份到程序目录的 backup/，可回滚。操作前 Steam 必须完全退出。</p>
+          </div>
+        </section>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 已入库 -->
+    <div class="page" id="page-lib" hidden>
+
+      <div class="stats" id="stats">
+        <div class="stat"><div class="stat-num" id="stAll">0</div><div class="stat-label">已入库</div></div>
+        <div class="stat"><div class="stat-num ok" id="stInstalled">0</div><div class="stat-label">Steam 已安装</div></div>
+        <div class="stat"><div class="stat-num warn" id="stTodo">0</div><div class="stat-label">清单待补全</div></div>
+      </div>
+
+      <section class="card card-flush">
+        <div class="lib-head">
+          <span class="card-ico" data-ico="grid"></span>
+          <h2 class="card-title">游戏库</h2>
+          <span class="dim" id="libSummary">—</span>
+          <span class="grow"></span>
+          <button class="icon-btn" id="btnReload" title="重新读取已入库列表" aria-label="重新读取"></button>
+        </div>
+
+        <div class="lib-bar" id="libBar">
+          <nav class="seg seg-sm" id="segFilter">
+            <span class="seg-ind"></span>
+            <button class="seg-btn is-active" data-filter="all">全部</button>
+            <button class="seg-btn" data-filter="installed">已安装</button>
+            <button class="seg-btn" data-filter="missing">未安装</button>
+            <button class="seg-btn" data-filter="todo">待补全</button>
+          </nav>
+          <div class="lib-tools">
+            <label class="search">
+              <span class="search-ico" data-ico="search" data-size="15"></span>
+              <input class="input input-sm" id="searchInput" spellcheck="false"
+                     placeholder="搜索名称或 App ID">
+            </label>
+            <nav class="seg seg-sm" id="segSort">
+              <span class="seg-ind"></span>
+              <button class="seg-btn is-active" data-sort="recent">最近更新</button>
+              <button class="seg-btn" data-sort="name">名称</button>
+              <button class="seg-btn" data-sort="size">体积</button>
+            </nav>
+          </div>
+        </div>
+
+        <p class="hint lib-hint">「更新」重新拉清单并同步 lua（需 API Key）；「移除」只删 lua 授权，清单保留。两者都要重启 Steam 后生效。</p>
+
+        <div class="lib-list" id="libList"></div>
+        <div class="empty" id="libEmpty" hidden>
+          <div class="empty-ico" data-ico="gamepad" data-size="30"></div>
+          <div class="empty-text" id="libEmptyText">还没有入库任何游戏</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 下载 -->
+    <div class="page" id="page-dl" hidden>
+
+      <section class="card" id="cardTrainer">
+        <div class="card-head">
+          <span class="card-ico" data-ico="download"></span>
+          <h2 class="card-title">修改器下载</h2>
+          <span class="badge" id="bTrainer">空闲</span>
+        </div>
+        <div class="card-body">
+          <div class="field-row">
+            <input class="input" id="trInput" spellcheck="false" autocomplete="off"
+                   placeholder="输入游戏名（英文更容易命中），例如 manor lords">
+            <button class="btn btn-primary" id="btnTrSearch"><span data-ico="search"></span>搜索</button>
+          </div>
+          <div class="progress" id="trProgress" hidden><i></i></div>
+          <div class="tlist" id="trResults"></div>
+          <div class="tfiles" id="trFiles" hidden></div>
+          <div class="empty" id="trEmpty" hidden>
+            <div class="empty-ico" data-ico="search" data-size="30"></div>
+            <div class="empty-text" id="trEmptyText">输入游戏名开始搜索</div>
+          </div>
+          <p class="hint">来源 flingtrainer.com 的公开页面，文件落到程序目录的 trainers/。修改器是第三方可执行文件，运行前请自行确认来源。</p>
+        </div>
+      </section>
+
+      <div class="grid2">
+
+        <section class="card" id="cardTrDone">
+          <div class="card-head">
+            <span class="card-ico" data-ico="folder"></span>
+            <h2 class="card-title">已下载</h2>
+            <span class="badge" id="trDoneSum">0</span>
+          </div>
+          <div class="card-body">
+            <div class="tlist" id="trDone"></div>
+            <div class="empty" id="trDoneEmpty" hidden>
+              <div class="empty-ico" data-ico="package" data-size="30"></div>
+              <div class="empty-text">还没有下载过修改器</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="cardWatch">
+          <div class="card-head">
+            <span class="card-ico" data-ico="clock"></span>
+            <h2 class="card-title">工坊 / 更新自动修补</h2>
+            <span class="badge" id="bWatch">—</span>
+          </div>
+          <div class="card-body">
+            <button class="switch-row" id="tgWatch" role="switch" aria-checked="true">
+              <span class="switch-text"><b>自动补清单</b><em>盯 Steam 日志，遇到清单申请失败就把清单补进 depotcache</em></span>
+              <span class="switch"></span>
+            </button>
+            <dl class="kv">
+              <div class="kv-row"><dt>已补好</dt><dd id="wFixed">0</dd></div>
+              <div class="kv-row"><dt>补不到</dt><dd id="wFailed">0</dd></div>
+              <div class="kv-row"><dt>扫描次数</dt><dd id="wScans">0</dd></div>
+            </dl>
+            <div class="sub-label">最近事件</div>
+            <div class="evt" id="wEvents"></div>
+            <p class="hint">需要先在「主页」保存有效的 API Key；没有 Key 时线程空转。</p>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ───────────── 日志 Dock ───────────── -->
+  <section class="logdock" id="logdock">
+    <div class="log-head">
+      <span class="log-ico" data-ico="terminal"></span>
+      <b class="log-title">运行日志</b>
+      <span class="log-count" id="logCount">0 行</span>
+      <span class="grow"></span>
+      <button class="log-chip is-on" id="btnAuto" title="新日志出现时自动滚到最新一行">自动滚动</button>
+      <button class="log-btn" id="btnCopy" title="复制全部日志" aria-label="复制全部日志"></button>
+      <button class="log-btn" id="btnClear" title="清空日志" aria-label="清空日志"></button>
+      <button class="log-btn" id="btnExpand" title="展开 / 收起日志" aria-label="展开或收起日志"></button>
+    </div>
+    <div class="log-body">
+      <div class="log-scroll" id="logScroll"></div>
+    </div>
+  </section>
+</div>
+
+<!-- 弹层 -->
+<div class="modal-backdrop" id="modal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-ico" id="modalIco"></div>
+    <h3 class="modal-title" id="modalTitle"></h3>
+    <p class="modal-text" id="modalText"></p>
+    <p class="modal-info" id="modalInfo"></p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modalCancel">取消</button>
+      <button class="btn btn-primary" id="modalOk">确定</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script src="/webui/icons.js"></script>
+<script src="/webui/app.js"></script>
+</body>
+</html>
