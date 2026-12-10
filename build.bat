@@ -1,29 +1,37 @@
 @echo off
 chcp 65001 >nul
-title 打包 SteamUnlock.exe
+title 构建 SteamUnlock.exe
 cd /d "%~dp0"
-
-python -c "import PyInstaller" >nul 2>&1
+set "SU_PY=python"
+python -c "import sys" >nul 2>&1
 if errorlevel 1 (
-    echo 正在安装 PyInstaller...
-    python -m pip install --upgrade pyinstaller || (echo 安装失败 & pause & exit /b 1)
+    set "SU_PY=py -3"
+    py -3 -c "import sys" >nul 2>&1
+    if errorlevel 1 (
+        echo 请安装 Windows Python 3.12 x64，并勾选 Add Python to PATH。
+        pause
+        exit /b 1
+    )
 )
 
-echo 正在打包...
-python -c "import zipfile; z=zipfile.ZipFile('payload.zip','w',zipfile.ZIP_DEFLATED); [z.write('payload/'+n,'payload/'+n) for n in ['OpenSteamTool.dll','dwmapi.dll','xinput1_4.dll','steam.cfg','steam_client_win64_2026_05.manifest']]; z.close()"
-python -m PyInstaller --noconfirm --clean --onefile --windowed ^
-  --name SteamUnlock ^
-  --uac-admin ^
-  --manifest "SteamUnlock.manifest" ^
-  --icon "extension\icons\icon.ico" ^
-  --add-data "payload.zip;." ^
-  --add-data "extension\icons\icon.ico;extension\icons" ^
-  --add-data "webui;webui" ^
-  --hidden-import webview ^
-  agent.py
-if errorlevel 1 ( echo 打包失败 & pause & exit /b 1 )
-
+%SU_PY% scripts\check_build.py --resources-only
+if errorlevel 1 goto failed
+if not exist ".venv-build\Scripts\python.exe" (
+    %SU_PY% -m venv .venv-build
+    if errorlevel 1 goto failed
+)
+".venv-build\Scripts\python.exe" -m pip install -r requirements-build.txt
+if errorlevel 1 goto failed
+".venv-build\Scripts\python.exe" scripts\build_release.py
+if errorlevel 1 goto failed
 echo.
 echo 完成：dist\SteamUnlock.exe
-echo 把这个 exe 单独发给朋友即可（内核已内置）。
+echo 该文件包含正式界面、后端及你提供的 payload。
 pause
+exit /b 0
+
+:failed
+echo.
+echo 构建已停止，请按上方错误修复；不要使用旧 dist 产物判断本次构建成功。
+pause
+exit /b 1

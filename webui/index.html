@@ -9,25 +9,37 @@
 <body>
 <div class="app" id="app">
 
-  <!-- ───────────── 顶栏 ───────────── -->
-  <header class="topbar">
+  <aside class="preview-banner" id="previewBanner" hidden>
+    <div><b>交互预览</b><span>示例数据 · 无需 payload · 不会操作 Steam</span></div>
+    <label>模拟结果 <select id="previewOutcome"><option value="done">成功</option><option value="partial">部分成功</option><option value="error">失败</option></select></label>
+    <button class="btn btn-quiet btn-sm" id="btnResetPreview">重置演示</button>
+  </aside>
+
+  <aside class="sidebar" aria-label="工作台导航">
     <div class="brand">
       <div class="logo" id="logo"></div>
       <div class="brand-text">
         <div class="brand-name">Steam Unlock</div>
-        <div class="brand-sub">贴个链接，一键入库</div>
+        <div class="brand-sub">LOCAL GAME WORKSPACE</div>
       </div>
     </div>
 
-    <nav class="seg" id="nav" role="tablist">
+    <div class="nav-label">工作台</div>
+    <nav class="seg" id="nav" role="tablist" aria-label="页面">
       <span class="seg-ind"></span>
-      <button class="seg-btn is-active" data-page="home" role="tab">主页</button>
-      <button class="seg-btn" data-page="lib" role="tab">已入库</button>
-      <button class="seg-btn" data-page="dl" role="tab">下载</button>
+      <button class="seg-btn is-active" id="tab-home" data-page="home" role="tab" aria-controls="page-home" aria-selected="true"><span data-ico="plus"></span>添加游戏<span class="nav-shortcut">1</span></button>
+      <button class="seg-btn" id="tab-lib" data-page="lib" role="tab" aria-controls="page-lib" aria-selected="false" tabindex="-1"><span data-ico="grid"></span>游戏库<span class="nav-count" id="navLibraryCount">0</span></button>
+      <button class="seg-btn" id="tab-dl" data-page="dl" role="tab" aria-controls="page-dl" aria-selected="false" tabindex="-1"><span data-ico="package"></span>工具<span class="nav-shortcut">3</span></button>
+      <button class="seg-btn" id="tab-settings" data-page="settings" role="tab" aria-controls="page-settings" aria-selected="false" tabindex="-1"><span data-ico="settings"></span>设置<span class="nav-shortcut">4</span></button>
     </nav>
-
+    <div class="sidebar-bottom"><div class="sidebar-note"><span data-ico="shield" data-size="19"></span><b>你的游戏，你的工作台</b><p>管理本地配置，准备好每一次开始。</p></div><button class="sidebar-help" id="btnHelp"><span data-ico="info" data-size="17"></span>使用指南<span data-ico="external" data-size="13"></span></button><span class="sidebar-version">STEAM UNLOCK <span>DESKTOP</span></span></div>
+  </aside>
+  <header class="topbar">
+    <div class="breadcrumb">工作台<span>/</span><b id="pageTitle">添加游戏</b></div>
+    <button class="quick-search" id="btnQuickSearch"><span data-ico="search" data-size="16"></span><span>搜索游戏</span><kbd>Ctrl K</kbd></button>
     <div class="topbar-right">
       <span class="svc"><i class="dot ok" id="svcDot"></i><span id="svcText">服务运行中</span></span>
+      <button class="icon-btn" id="btnTheme" title="切换深浅主题" aria-label="切换深浅主题"><span data-ico="moon"></span></button>
       <button class="icon-btn" id="btnRefresh" title="刷新状态" aria-label="刷新状态"></button>
     </div>
   </header>
@@ -36,27 +48,52 @@
   <main class="main" id="main">
 
     <!-- 主页 -->
-    <div class="page" id="page-home">
+    <div class="page" id="page-home" role="tabpanel" aria-labelledby="tab-home">
 
-      <section class="card" id="cardAdd">
+      <div class="page-intro intro-actions"><div><div class="eyebrow">WORKSPACE</div><h1>添加游戏</h1><p>搜索名称、商店链接或 App ID，确认后开始准备。</p></div><button class="btn btn-ghost btn-sm" id="btnHomePackages"><span data-ico="folder" data-size="15"></span>从配置包导入</button></div>
+      <div class="env-strip" aria-label="环境摘要">
+        <button id="btnEnv"><span data-ico="cpu" data-size="16"></span><span id="envSummary">环境检测中…</span><span data-ico="chevronDown" data-size="13"></span></button>
+        <button id="btnKeySettings"><span data-ico="key" data-size="16"></span><span id="keySummary">Key 检测中…</span></button>
+        <button id="btnTools"><span data-ico="package" data-size="16"></span>管理工具</button>
+      </div>
+
+      <div class="home-layout"><div class="home-primary">
+      <section class="card search-card" id="cardAdd">
         <div class="card-head">
           <span class="card-ico" data-ico="plus"></span>
-          <h2 class="card-title">添加游戏</h2>
+          <h2 class="card-title">添加你的下一款游戏</h2>
           <span class="badge idle" id="bJob">空闲</span>
         </div>
         <div class="card-body">
+          <ol class="journey" id="journey" aria-label="添加步骤"><li class="is-current"><span>1</span>搜索游戏</li><li><span>2</span>确认选择</li><li><span>3</span>准备完成</li></ol>
           <div class="field-row">
             <input class="input" id="appInput" spellcheck="false" autocomplete="off"
-                   placeholder="粘贴 Steam 商店链接，或直接填 appid（如 1942280）">
-            <button class="btn btn-primary" id="btnGo"><span data-ico="play"></span>开始入库</button>
+                   aria-label="游戏名称、Steam 商店链接或 App ID" placeholder="例如：星露谷物语、Steam 链接或 413150">
+            <button class="btn btn-primary" id="btnGo"><span data-ico="search"></span>搜索游戏</button>
           </div>
+          <div class="query-examples"><span>试试看</span><button data-query="星露谷物语">星露谷物语</button><button data-query="Hades II">Hades II</button><button data-query="空洞骑士">空洞骑士</button></div>
+          <div id="gameSearchStatus" class="hint" role="status" aria-live="polite">搜索后选择一个游戏，确认名称和 App ID。</div>
+          <div class="game-results" id="gameSearchResults"></div>
+          <div class="selected-game" id="selectedGame" hidden></div>
+          <button class="btn btn-primary" id="btnConfirmGo" hidden><span data-ico="play"></span>确认并开始</button>
           <div class="progress" id="addProgress" hidden><i></i></div>
-          <div class="result" id="result" hidden>
+          <div class="result" id="result" role="status" aria-live="polite" hidden>
             <span class="result-ico" id="resultIco"></span>
             <div class="result-text" id="resultText"></div>
           </div>
+          <button class="btn btn-ghost" id="btnRetry" hidden><span data-ico="refresh"></span>重试未完成的游戏</button>
+          <div class="result-actions" id="resultActions" hidden><button class="btn btn-quiet btn-sm" id="btnResultLibrary"><span data-ico="grid" data-size="14"></span>查看游戏库</button><button class="btn btn-quiet btn-sm" id="btnResultLog"><span data-ico="terminal" data-size="14"></span>查看日志</button></div>
         </div>
       </section>
+
+      <section class="card recent-card"><div class="card-head"><span class="card-ico" data-ico="clock"></span><h2 class="card-title">最近操作</h2><button class="btn btn-quiet btn-sm" id="btnOpenLibrary">查看全部<span data-ico="arrowRight" data-size="14"></span></button></div><div class="card-body" id="recentActions"><div class="recent-empty"><span data-ico="clock" data-size="26"></span><div><b>一切从第一个游戏开始</b><p>完成一次准备后，在这里查看结果或再次处理。</p></div></div></div></section>
+      </div><aside class="home-secondary"><section class="card queue-card"><div class="card-head"><span class="card-ico" data-ico="list"></span><h2 class="card-title">准备队列</h2><span class="badge" id="queueCount">0</span></div><div class="card-body"><p class="hint">每行一个 App ID 或商店链接，按顺序处理。</p><textarea class="input batch-input" id="batchInput" rows="3" aria-label="批量游戏 App ID 或链接" placeholder="413150&#10;1145350&#10;367520"></textarea><button class="btn btn-ghost btn-sm" id="btnQueueAdd"><span data-ico="plus" data-size="14"></span>加入队列</button><div class="queue-list" id="queueList"><p class="hint">也可以在游戏库勾选多个游戏。</p></div><div class="queue-controls"><button class="btn btn-primary btn-sm" id="btnQueueStart" disabled>开始处理</button><button class="btn btn-quiet btn-sm" id="btnQueueRetry" hidden>重试未完成</button></div><p class="hint" id="queueStatus" role="status" aria-live="polite">队列尚未开始。</p></div></section><section class="card shortcut-card"><div class="card-body"><div class="eyebrow">YOUR COLLECTION</div><h3>从游戏库继续</h3><p>修复配置、批量准备，或导出一份本地配置。</p><button class="btn btn-ghost" id="btnHomeLibrary">打开游戏库<span data-ico="arrowRight" data-size="15"></span></button></div></section></aside></div>
+    </div>
+
+    <div class="page" id="page-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <div class="page-intro"><div class="eyebrow">PREFERENCES</div><h1>设置与环境</h1><p>查看 Steam 目录、内核状态和 API Key。日常添加游戏无需反复配置。</p></div>
+
+      <section class="card"><div class="card-head"><span class="card-ico" data-ico="sun"></span><h2 class="card-title">外观与体验</h2></div><div class="card-body"><div class="appearance-row"><div><b>选择你喜欢的主题</b><p class="hint">界面偏好会保存在当前浏览器。</p></div><nav class="seg seg-sm" id="segTheme" aria-label="主题"><span class="seg-ind"></span><button class="seg-btn is-active" data-theme="system">跟随系统</button><button class="seg-btn" data-theme="light">浅色</button><button class="seg-btn" data-theme="dark">深色</button></nav></div><button class="switch-row" id="tgMotion" role="switch" aria-checked="false"><span class="switch-text"><b>减少界面动效</b><em>使用更安静的页面切换与状态反馈</em></span><span class="switch"></span></button></div></section>
 
       <div class="grid2" id="grid2">
 
@@ -127,7 +164,7 @@
             </dl>
 
             <div class="field-row">
-              <input class="input" id="keyInput" spellcheck="false" autocomplete="off"
+              <input class="input" id="keyInput" type="password" aria-label="API Key" spellcheck="false" autocomplete="off"
                      placeholder="粘贴 76 位十六进制 Key">
               <button class="btn btn-primary" id="btnKey">保存</button>
             </div>
@@ -137,53 +174,23 @@
             </p>
             <p class="hint">有效期 24 小时。已下过清单的游戏无需 Key，仅新增或更新游戏时需要。</p>
 
-            <div class="divider"></div>
-
-            <details class="fold">
-              <summary class="bookmark-head">
-                <span class="card-ico sm" data-ico="bookmark"></span>
-                <b>书签小工具</b>
-                <span class="fold-hint">拖到书签栏，任意游戏页面一键入库</span>
-                <span class="fold-chev" data-ico="chevronDown" data-size="15"></span>
-              </summary>
-              <p class="hint">把下面这行拖到浏览器书签栏，以后在任意 Steam 游戏页面点它即可直接入库。</p>
-              <code class="bookmark-code" id="bm"></code>
-            </details>
           </div>
         </section>
 
-        <!-- Steam 客户端 -->
-        <section class="card" id="cardClient">
-          <div class="card-head">
-            <span class="card-ico" data-ico="package"></span>
-            <h2 class="card-title">Steam 客户端</h2>
-          </div>
-          <div class="card-body">
-            <div class="client-text" id="vClient">客户端版本：检测中…</div>
-            <div class="client-actions">
-              <button class="btn btn-ghost" id="btnClient">
-                <span data-ico="package"></span><span id="btnClientText">回退到 2026-05 客户端</span>
-              </button>
-              <button class="btn btn-quiet" id="btnRollback" disabled>
-                <span data-ico="undo"></span>回滚上次
-              </button>
-            </div>
-            <div class="progress" id="clientProgress" hidden><i></i></div>
-            <p class="hint">从 Steam 官方 CDN 拉 2026-05 稳定版覆盖当前客户端；被改写的文件会先备份到程序目录的 backup/，可回滚。操作前 Steam 必须完全退出。</p>
-          </div>
-        </section>
         </div>
 
       </div>
     </div>
 
     <!-- 已入库 -->
-    <div class="page" id="page-lib" hidden>
+    <div class="page" id="page-lib" role="tabpanel" aria-labelledby="tab-lib" hidden>
+
+      <div class="page-intro intro-actions"><div><div class="eyebrow">YOUR COLLECTION</div><h1>每一款，都是你的选择。</h1><p>查看游戏状态，继续准备下一次冒险。</p></div><button class="btn btn-primary" id="btnLibraryAdd"><span data-ico="plus"></span>添加游戏</button></div>
 
       <div class="stats" id="stats">
         <div class="stat"><div class="stat-num" id="stAll">0</div><div class="stat-label">已入库</div></div>
         <div class="stat"><div class="stat-num ok" id="stInstalled">0</div><div class="stat-label">Steam 已安装</div></div>
-        <div class="stat"><div class="stat-num warn" id="stTodo">0</div><div class="stat-label">清单待补全</div></div>
+        <div class="stat"><div class="stat-num warn" id="stTodo">0</div><div class="stat-label">需要关注</div></div>
       </div>
 
       <section class="card card-flush">
@@ -192,6 +199,7 @@
           <h2 class="card-title">游戏库</h2>
           <span class="dim" id="libSummary">—</span>
           <span class="grow"></span>
+          <nav class="seg seg-sm view-switch" id="segView" aria-label="游戏库视图"><span class="seg-ind"></span><button class="seg-btn is-active" data-view="grid" aria-label="卡片视图" title="卡片视图"><span data-ico="grid" data-size="16"></span></button><button class="seg-btn" data-view="list" aria-label="列表视图" title="列表视图"><span data-ico="list" data-size="16"></span></button></nav>
           <button class="icon-btn" id="btnReload" title="重新读取已入库列表" aria-label="重新读取"></button>
         </div>
 
@@ -201,7 +209,7 @@
             <button class="seg-btn is-active" data-filter="all">全部</button>
             <button class="seg-btn" data-filter="installed">已安装</button>
             <button class="seg-btn" data-filter="missing">未安装</button>
-            <button class="seg-btn" data-filter="todo">待补全</button>
+            <button class="seg-btn" data-filter="todo">需要关注</button>
           </nav>
           <div class="lib-tools">
             <label class="search">
@@ -218,18 +226,33 @@
           </div>
         </div>
 
-        <p class="hint lib-hint">「更新」重新拉清单并同步 lua（需 API Key）；「移除」只删 lua 授权，清单保留。两者都要重启 Steam 后生效。</p>
+        <div class="collection-note"><span data-ico="info" data-size="15"></span><p>「需要关注」显示未完成的处理或配置异常。清单缓存被 Steam 清理，不影响已安装状态。</p></div>
+        <div class="selection-bar"><button class="btn btn-quiet btn-sm" id="btnSelectShown">选择当前结果</button><span id="selectionCount">未选择游戏</span><span class="grow"></span><button class="btn btn-quiet btn-sm" id="btnSelectionClear" hidden>清除</button><button class="btn btn-ghost btn-sm" id="btnSelectionQueue" disabled>加入队列</button><button class="btn btn-ghost btn-sm" id="btnSelectionExport" disabled><span data-ico="download" data-size="14"></span>导出配置包</button></div>
 
         <div class="lib-list" id="libList"></div>
         <div class="empty" id="libEmpty" hidden>
           <div class="empty-ico" data-ico="gamepad" data-size="30"></div>
           <div class="empty-text" id="libEmptyText">还没有入库任何游戏</div>
+          <button class="btn btn-ghost btn-sm" id="btnLibraryEmpty">添加第一款游戏</button>
         </div>
       </section>
     </div>
 
     <!-- 下载 -->
-    <div class="page" id="page-dl" hidden>
+    <div class="page" id="page-dl" role="tabpanel" aria-labelledby="tab-dl" hidden>
+
+      <div class="page-intro"><div class="eyebrow">TOOLBOX</div><h1>工具</h1><p>导入配置包、检查环境，或查阅本次运行记录。</p></div>
+      <nav class="seg tool-tabs" id="segTool" aria-label="工具分类"><span class="seg-ind"></span><button class="seg-btn is-active" data-tool="utilities">游戏工具</button><button class="seg-btn" data-tool="packages">配置包</button><button class="seg-btn" data-tool="diagnose">环境诊断</button><button class="seg-btn" data-tool="logs">运行记录</button></nav>
+      <div class="tool-panel" id="tool-utilities">
+      <section class="card" id="cardClient">
+        <div class="card-head"><span class="card-ico" data-ico="package"></span><h2 class="card-title">Steam 客户端</h2></div>
+        <div class="card-body">
+          <div class="client-text" id="vClient">客户端版本：检测中…</div>
+          <div class="client-actions"><button class="btn btn-ghost" id="btnClient"><span data-ico="package"></span><span id="btnClientText">回退到 2026-05 客户端</span></button><button class="btn btn-quiet" id="btnRollback" disabled><span data-ico="undo"></span>回滚上次</button></div>
+          <div class="progress" id="clientProgress" hidden><i></i></div>
+          <p class="hint">使用官方 CDN 客户端包，覆盖前备份，可回滚。需要完整 payload；操作前 Steam 必须退出。</p>
+        </div>
+      </section>
 
       <section class="card" id="cardTrainer">
         <div class="card-head">
@@ -289,35 +312,37 @@
             </dl>
             <div class="sub-label">最近事件</div>
             <div class="evt" id="wEvents"></div>
-            <p class="hint">需要先在「主页」保存有效的 API Key；没有 Key 时线程空转。</p>
+            <p class="hint">需要先在「设置」保存有效的 API Key；没有 Key 时不会补清单。</p>
           </div>
         </section>
 
       </div>
+      </div>
+      <div class="tool-panel" id="tool-packages" hidden><section class="card">
+        <div class="card-head"><span class="card-ico" data-ico="folder"></span><h2 class="card-title">导入 / 修复配置</h2><span class="badge" id="packageTarget" hidden></span><button class="btn btn-quiet btn-sm" id="btnClearTarget" hidden>取消指定游戏</button></div>
+        <div class="card-body">
+          <p class="package-intro">社区下载的 Lua 或 ZIP 可以直接使用。自动识别游戏和清单，替换前先核对，不必整理文件夹。</p>
+          <div class="package-drop" id="packageDrop"><span data-ico="package" data-size="32"></span><b>把 Lua 或 ZIP 拖到这里</b><span>也可以拖到游戏库的卡片上 · 最大 8 MB</span><button class="btn btn-ghost btn-sm" id="btnChoosePackage">选择文件</button><input type="file" id="packageFile" accept=".lua,.zip" hidden></div>
+          <div class="community-source"><div><b>查询社区候选库</b><p class="hint">查询多个仓库，区分 Lua 与清单，选择后再预检。无需 ManifestHub API Key。</p></div><div class="field-row"><input class="input input-sm" id="communityAppid" aria-label="社区获取的游戏 App ID" placeholder="游戏 App ID"><button class="btn btn-ghost btn-sm" id="btnCommunityPackage">查询候选</button></div></div>
+          <div id="communityCandidates" class="community-candidates" aria-live="polite" hidden></div>
+          <details class="source-settings"><summary>候选库设置</summary><p class="hint" id="communitySourceList">正在读取内置来源…</p><label for="communityRepos">附加 GitHub 仓库，每行一个 owner/repo，最多 5 个</label><textarea class="input batch-input" id="communityRepos" rows="2" placeholder="owner/repository"></textarea><button class="btn btn-ghost btn-sm" id="btnSaveCommunityRepos">保存附加来源</button></details>
+          <button class="btn btn-quiet btn-sm" id="btnDemoPackage" hidden>体验示例：替换 Hades II 配置</button>
+          <div class="package-status" id="packageStatus" role="status" aria-live="polite">选择文件后先预检，确认前不会写入。仅有 Lua 时保留现有清单缓存。</div>
+          <div id="packagePreview" hidden></div>
+          <label class="package-replace" id="packageReplaceRow" hidden><input type="checkbox" id="packageReplace">替换已有配置（自动备份，可撤销）</label>
+          <div class="package-actions"><button class="btn btn-primary" id="btnApplyPackage" hidden>确认导入</button><button class="btn btn-ghost" id="btnUndoPackage" hidden><span data-ico="undo" data-size="15"></span>撤销刚才的导入</button><button class="btn btn-quiet" id="btnPackageLibrary">查看游戏库</button></div>
+          <p class="hint">说明文档和无关文件会跳过。只写入识别出的配置及其引用的清单；缺失清单会提示，不会被标记为已修复。导出请在游戏库勾选游戏。</p>
+        </div>
+      </section></div>
+      <div class="tool-panel" id="tool-diagnose" hidden><section class="card"><div class="card-head"><span class="card-ico" data-ico="shield"></span><h2 class="card-title">环境诊断</h2><button class="btn btn-ghost btn-sm" id="btnDiagnose">重新检测</button></div><div class="card-body"><p class="hint">检查目录、内核资源、Key、权限和 Steam 进程，并给出下一步建议。</p><div id="diagnoseResults"><p class="hint">打开此页后自动检测。</p></div></div></section></div>
+      <div class="tool-panel" id="tool-logs" hidden><section class="card logdock" id="logdock"><div class="log-head"><span class="card-ico" data-ico="terminal"></span><h2 class="card-title">运行记录</h2><span class="log-count" id="logCount">0 行</span><span class="grow"></span><button class="log-chip is-on" id="btnAuto" title="自动滚到最新记录">自动滚动</button><button class="icon-btn" id="btnCopy" title="复制全部记录" aria-label="复制全部记录"></button><button class="icon-btn" id="btnClear" title="清空记录" aria-label="清空记录"></button><button class="icon-btn" id="btnExpand" title="展开或收起记录" aria-label="展开或收起记录"></button></div><div class="log-toolbar"><select id="logFilter" aria-label="记录级别"><option value="all">所有级别</option><option value="error">错误</option><option value="warn">警告</option><option value="ok">成功</option></select><input class="input input-sm" id="logSearch" aria-label="搜索运行记录" placeholder="搜索记录内容"><button class="btn btn-quiet btn-sm" id="btnExportLog">导出 TXT</button></div><div class="log-body"><div class="log-scroll" id="logScroll"></div><p class="log-empty hint" id="logEmpty">暂无运行记录。</p></div></section></div>
     </div>
   </main>
-
-  <!-- ───────────── 日志 Dock ───────────── -->
-  <section class="logdock" id="logdock">
-    <div class="log-head">
-      <span class="log-ico" data-ico="terminal"></span>
-      <b class="log-title">运行日志</b>
-      <span class="log-count" id="logCount">0 行</span>
-      <span class="grow"></span>
-      <button class="log-chip is-on" id="btnAuto" title="新日志出现时自动滚到最新一行">自动滚动</button>
-      <button class="log-btn" id="btnCopy" title="复制全部日志" aria-label="复制全部日志"></button>
-      <button class="log-btn" id="btnClear" title="清空日志" aria-label="清空日志"></button>
-      <button class="log-btn" id="btnExpand" title="展开 / 收起日志" aria-label="展开或收起日志"></button>
-    </div>
-    <div class="log-body">
-      <div class="log-scroll" id="logScroll"></div>
-    </div>
-  </section>
 </div>
 
 <!-- 弹层 -->
-<div class="modal-backdrop" id="modal">
-  <div class="modal" role="dialog" aria-modal="true">
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalText modalInfo">
     <div class="modal-ico" id="modalIco"></div>
     <h3 class="modal-title" id="modalTitle"></h3>
     <p class="modal-text" id="modalText"></p>
@@ -329,9 +354,11 @@
   </div>
 </div>
 
-<div class="toasts" id="toasts"></div>
+<div class="drawer-backdrop" id="drawer" hidden><section class="drawer" role="dialog" aria-modal="true" aria-labelledby="detailTitle"><div class="drawer-head"><span>游戏详情</span><button class="icon-btn" id="btnCloseDrawer" aria-label="关闭游戏详情"><span data-ico="x"></span></button></div><div class="drawer-body" id="detailBody"></div><div class="drawer-actions" id="detailActions"></div></section></div>
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
 <script src="/webui/icons.js"></script>
+<script src="/webui/workspace.js"></script>
 <script src="/webui/app.js"></script>
 </body>
 </html>

@@ -1,12 +1,17 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+from pathlib import Path
+
+# 只打包正式入口及其资源，演示适配器不进入成品。
+RUNTIME_WEBUI = ('index.html', 'app.css', 'icons.js', 'app.js', 'workspace.js')
+webui_data = [(str(Path('webui') / name), 'webui') for name in RUNTIME_WEBUI]
 
 a = Analysis(
     ['agent.py'],
     pathex=[],
     binaries=[],
-    datas=[('payload.zip', '.'), ('extension/icons/icon.ico', 'extension/icons'), ('webui', 'webui')],
-    hiddenimports=['webview'],
+    datas=[('payload.zip', '.'), ('extension/icons/icon.ico', 'extension/icons')] + webui_data,
+    hiddenimports=['webview', 'library_packages', 'community_sources'],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

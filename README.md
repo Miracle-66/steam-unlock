@@ -1,41 +1,30 @@
 # Steam Unlock
 
-本地 Steam 工具：把游戏的**清单（manifest）**与 lua 描述文件准备好，让客户端能安装、启动、使用创意工坊内容。
+这是修改后的真实源码交付包。Windows 编译后使用正式 webui 与 Python 后端；包含游戏库卡片/详情、主题与轻动效、Lua/ZIP 配置修复导入、社区候选来源、备份撤销、导出、队列与集中运行记录。
 
-结构、接口契约与验证方式见 [ARCHITECTURE.md](ARCHITECTURE.md)；改代码前请先读它。
+## 回家上手
 
-## 组成
+1. 完整解压，安装 Windows Python 3.12 x64。
+2. 把自备 payload 放入项目根目录。
+3. 双击 build.bat，成功后运行 dist\SteamUnlock.exe。
 
-| 模块 | 职责 |
-|---|---|
-| `agent.py` | 本地 HTTP 服务（仅 `127.0.0.1`）+ 全部业务：装内核、入库任务队列、已入库列表、封面缓存、客户端版本回退 |
-| `app_web.py` | 窗口外壳（pywebview / Edge `--app` / 默认浏览器三级回退） |
-| `webui/` | 纯静态前端（HTML + CSS + 原生 JS），只取数渲染，不含 Steam 逻辑 |
-| `steam_manifest_cli.py` | 引擎：lua 生成、清单下载、公开密钥库、`state.json`、CLI |
-| `steam_client.py` | Steam 客户端整包拉取 / 校验 / 覆盖 / 备份 / 回滚 |
-| `workshop_watch.py` | 工坊与更新失败的清单自动修补（扫 `content_log`，按 depot+gid 补入 depotcache） |
-| `trainer_manager.py` | 修改器检索与下载（抓 FLiNG 公开页面，自建实现，含 GPL 项目不含） |
-| `archive_game.py` / `fill_dlc.py` | 入库留档、DLC 批量补全 |
-| `build.bat` | PyInstaller 单文件打包 |
+详细资源列表、依赖和验收步骤见 [Windows 编译](docs/BUILD_WINDOWS.md)。本轮缺少 payload 和 Windows Python，未构建 EXE；已验证源码和本地接口。
 
-## 为什么仓库里没有 `payload/`
+## 文档
 
-`payload/` 存放第三方内核 DLL 与 Steam 客户端包，体积大、不适合随仓库分发。
-自行放置后重跑 `build.bat` 即可打包；`build.bat` 会把它压缩成 `payload.zip` 内嵌进 exe。
-
-## 本地运行
-
-```
-python agent.py            # 起服务并开窗口
-SU_NO_GUI=1 python agent.py  # 只起服务（调试 / 自检用）
-```
+- [更新记录](UPDATES.md)：本次界面与功能改动。
+- [术语说明](docs/STEAM_TERMS.md)：App ID / Depot / Manifest / Lua / Key 的关系及 Fluent 来源方式。
+- [开发交接](docs/DEVELOPMENT_HANDOFF.md)：模块、接口、边界与后续方向。
+- [架构](ARCHITECTURE.md)：原有项目约定，最新变化优先看更新记录和交接文档。
 
 ## 自检
 
-```
-python _check/api_smoke.py    # 接口契约，基线 PASS 29 / FAIL 0
-python _check/web_shot.py tag # 多尺寸截图，末尾 ALL_OK
-python _check/web_func.py     # 真窗口交互，基线 PASS 28 / FAIL 0
+```text
+python scripts/check_build.py --source-only
+python _check/test_review.py
+python _check/test_packages.py
+python _check/test_sources.py
+python _check/api_smoke.py
 ```
 
-测试使用 `_check/fakesteam` 与独立的 `USERPROFILE`，不会碰真实 Steam 目录。
+SOURCE_FILES.sha256 是包内文件校验表，SOURCE_PACKAGE.json 记录快照信息。源码包不含 payload、个人密钥、运行状态、备份、成品 EXE 或生成的体验网页。前端无需 Node 构建；保留的预览源码仅供开发回归，不进入 EXE。

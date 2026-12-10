@@ -1,7 +1,34 @@
 # Steam Unlock — 结构 / 契约 / 验证说明
 
+> 2026-12-10 交付补充：最新功能与接口以 UPDATES.md 和 docs/DEVELOPMENT_HANDOFF.md 为准；Windows 构建以 docs/BUILD_WINDOWS.md 为准。旧章节中的单一社区入口、仓库覆盖判断与打包命令属于历史记录。本次候选查询使用 community_sources.py，Spec 明确收集正式 webui，build.bat 使用独立环境与固定构建依赖。本轮未构建 Windows EXE。
+
 写给后续接手的人或 AI：改之前先读这里，改完按 §9 自检。
-所有路径都相对仓库根 `C:\Project\steam_unlock`。
+所有路径都相对当前仓库根目录。
+
+## 当前交互与离线预览
+
+导航为添加游戏 / 游戏库 / 工具 / 设置；按用户要求删除书签 `bm` 和 Hero，日志原有 id 保留但移至工具页。
+桌面使用侧栏，窄窗口使用横向导航。首页提供搜索、三步引导、任务结果和最近操作；游戏库有卡片 / 列表视图和详情抽屉。
+
+`webui/workspace.js` 负责工具页分类、导入与修复、游戏库选择 / 导出、串行准备队列、环境诊断、日志筛选和物理交互。它由 `app.js` 的 `initWorkspace()` 初始化；业务文件操作都在 `library_packages.py`。固定版本没有新增界面。
+
+配置包接口：`POST /api/package/preview {data(base64), filename, appid?}` → 15 分钟有效 token、每个游戏的替换 / 新增 / 清单差异与缺失情况；`POST /api/package/community {appid}` 从固定的 GitHub codeload 分支下载并返回同样的预检结果；`POST /api/package/apply {token, replace}` 写入前核对快照、备份、原子替换并返回 `undo` 标识；`POST /api/package/undo {undo}` 保护后续文件修改并还原；`POST /api/package/export {appids}` 返回 ZIP 文件名和 base64。`GET /api/diagnose` 返回检测与处理建议。单文件最大 8 MB、展开最大 16 MB、1000 条目；ZIP 路径检查、重复冲突检查，Lua 仅接受声明式配置语句，不在服务中执行。
+
+备份放在 `BASE_DIR/backup/game-config/<时间戳-随机标识>/`，索引同时记录旧文件和新建文件及导入后哈希，服务重启后仍可按标识撤销。前端按钮保留最近一次导入标识，刷新页面后按钮重置，磁盘备份仍保留。导入与引擎准备共享 RLock；正在准备时导入 / 撤销返回 409。单独 Lua 导入保留原有清单缓存，缺失会提示；导入不会保证游戏已经修复。
+`steam-unlock.preferences.v1` 仅存储主题、视图、减少动效偏好。正式界面的 `steam-unlock.recent.v1` 保存最近 6 次处理的名称、App ID、时间、结果和提示，不保存 Key；预览不持久化操作记录。
+确认窗口和详情抽屉对背景使用 `inert`，限制焦点并在关闭后恢复。支持 Ctrl + K 搜索、Alt + 1–4 切页、方向键选择导航、Esc 关闭弹层。
+`GET /api/search?q=` 返回 `{results: [{appid, name, cover}]}`，支持名称、链接、App ID。
+任务终态为 `done` / `partial` / `error`：无清单或无配置为失败，部分下载或缺少密钥为部分成功。
+`inspect` 新增 `attention` / `status_note`，界面不再用清单缓存数量判断待补全，缓存仅统计 lua 中对应的 gid。
+“需要关注”依据本次进程中的最近任务结果及配置读取异常；历史任务尚未持久化。
+
+`node scripts/build-preview.cjs` 生成可直接双击的 `preview.html`。它内嵌正式 HTML/CSS/JS，额外加载 `preview.js` / `preview-packages.js` 模拟接口；CSP 禁止联网，不读写 Steam 或 Key。
+预览文件是生成产物，不直接编辑。
+
+本轮检查：`python _check/test_review.py`、`python _check/test_packages.py`、`python _check/api_smoke.py`、`node _check/preview_smoke.cjs`。
+后者在独立无头 Edge 中验证搜索、结果反馈、重试、筛选、设置和小窗口，并保存 `_check/review-*.png`。
+当前浏览器检查还覆盖深浅主题、视图持久化、详情、键盘焦点、重复提交、任务期间切换搜索、服务错误、修改器下载和多尺寸布局。测试只使用离线内存接口，不访问真实 Steam。
+`SM_STATE_DIR` 可指定独立状态目录，测试使用临时目录，避免影响真实用户状态。
 
 ---
 
@@ -26,8 +53,8 @@
 |---|---|---|
 | `agent.py` | 入口 + HTTP 服务 + 全部业务胶水：探测 Steam 目录、装内核、job 队列、已入库列表、封面/名称缓存、客户端版本回退、修改器 job / 已下载列表 / 打开 / 删除、静态文件服务、来源校验 | 在用 |
 | `app_web.py` | 窗口外壳：DPI 感知、按工作区裁剪并居中、设图标；pywebview → Edge `--app` → 默认浏览器 三级回退 | 在用 |
-| `webui/index.html` | 页面骨架（主页 / 已入库 / 下载 / 日志 dock / 弹层 / toast） | 在用 |
-| `webui/app.css` | Fluent 浅色主题、布局、卡片、表格行、日志 dock | 在用 |
+| `webui/index.html` | 页面骨架（主页 / 已入库 / 工具含日志 / 设置 / 弹层 / toast） | 在用 |
+| `webui/app.css` | 深浅主题、布局、卡片、表格行、工具面板、轻微物理交互 | 在用 |
 | `webui/app.js` | 前端逻辑：取数、渲染、轮询、日志、弹层、深链 | 在用 |
 | `webui/icons.js` | 内联 SVG 图标表，`data-ico="name"` 引用 | 在用 |
 | `steam_manifest_cli.py` | 引擎（`agent.py` 里 `import ... as engine`）：lua 生成、清单下载、公开密钥库、`state.json`、CLI（`--update-all` / `--lock` / `--unlock`） | 在用 |
@@ -136,7 +163,7 @@ agent.main()
 - 顶栏：`logo` `nav`（`[data-page="home"|"lib"|"dl"]`）`svcDot` `svcText` `btnRefresh`
 - 添加游戏：`appInput` `btnGo` `bJob` `addProgress` `result` `resultIco` `resultText`
 - 内核：`cardKernel` `bKernel` `vDir` `dirRow` `dirInput` `btnDir` `dAdmin` `bAdmin` `dSteam` `bSteam` `fileList` `btnKernel` `btnKernelText` `tgCfg` `tgKill`
-- API Key：`cardKey` `bKey` `vKey` `vKeyTime` `keyInput` `btnKey` `keyLink` `bm`
+- API Key：`cardKey` `bKey` `vKey` `vKeyTime` `keyInput` `btnKey` `keyLink`；书签 `bm` 按用户要求删除。
 - 客户端：`cardClient` `vClient` `btnClient` `btnClientText` `btnRollback` `clientProgress`
 - 已入库：`page-lib` `stAll` `stInstalled` `stTodo` `libSummary` `btnReload` `segFilter`（`data-filter`: all/installed/missing/todo）`searchInput` `segSort`（`data-sort`: recent/name/size）`libList` `libEmpty` `libEmptyText`
 - 下载：`page-dl` `cardTrainer` `bTrainer` `trInput` `btnTrSearch` `trProgress` `trResults` `trFiles` `trEmpty` `trEmptyText` `cardTrDone` `trDoneSum` `trDone` `trDoneEmpty` `cardWatch` `bWatch` `tgWatch` `wFixed` `wFailed` `wScans` `wEvents`
@@ -151,7 +178,7 @@ agent.main()
 - 开关状态读 `aria-checked`（`tgCfg` / `tgKill` / `tgWatch`），安装内核时作为 `write_cfg` / `close_steam` 提交；`tgWatch` 提交给 `/api/workshop-watch`。
 - 已入库行有 `data-act="trainer"` 按钮，点击后 `openTrainerFor()` 跳到下载页并把游戏名预填进 `trInput`。
 - `switchPage()` 负责切换 `page-home` / `page-lib` / `page-dl` 的 `hidden` 与 `nav` 的 `.is-active`（**别在别处只改 `hidden`**，否则导航高亮会不同步）；进入 `dl` 时自动 `loadTrainers()` + `refreshWorkshop()`。
-- 只有 `.main` 滚动；日志 dock 用 `grid-template-rows: auto 0fr → auto 1fr` 展开，高度量 `.log-body`（不是 `.log-scroll`）。
+- 页面由 `.main` 滚动；日志在工具页的普通卡片中，`setDock(true)` 导航到运行记录，错误日志不自动切页。
 - 深链：`/go?appid=<id>` 预填并自动入库；`/?page=lib` 直接打开已入库页；`/?page=dl` 打开下载页，`/?page=dl&q=<关键词>` 打开并自动搜索。
 
 ## 6. 环境变量与路径

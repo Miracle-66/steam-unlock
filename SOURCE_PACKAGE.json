@@ -1,0 +1,17 @@
+{
+  "format": "steam-unlock-source",
+  "version": 1,
+  "created_utc": "2026-12-10T10:04:43.574Z",
+  "base_commit": "29df29dfa32fcd2613fd7791bbe8545d5d4c3c1a",
+  "includes_working_tree_changes": true,
+  "entry": "agent.py",
+  "build": "build.bat",
+  "payload_included": false,
+  "exe_tested": false,
+  "docs": [
+    "UPDATES.md",
+    "docs/BUILD_WINDOWS.md",
+    "docs/STEAM_TERMS.md",
+    "docs/DEVELOPMENT_HANDOFF.md"
+  ]
+}

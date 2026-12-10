@@ -7,6 +7,17 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g,
   (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const KEY_URL = 'https://manifesthub2.filegear-sg.me';
+const PREFS_KEY = 'steam-unlock.preferences.v1';
+const RECENT_KEY = 'steam-unlock.recent.v1';
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+
+function readLocal(key, fallback) {
+  try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; }
+}
+function writeLocal(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 文件预览和受限浏览器仍可使用。 */ }
+}
+const prefs = readLocal(PREFS_KEY, {});
 
 const state = {
   health: null,
@@ -24,28 +35,75 @@ const state = {
   page: 'home',
   tr: { results: [], detail: null, job: null, done: [] },
   watch: null,
+  gameResults: [],
+  selectedGame: null,
+  searchVersion: 0,
+  retryTarget: null,
+  recent: [],
+  view: prefs.view === 'list' ? 'list' : 'grid',
+  theme: ['system', 'light', 'dark'].includes(prefs.theme) ? prefs.theme : 'system',
+  motion: !!prefs.motion,
+  submitting: false,
+  activeGame: null,
+  jobStarted: 0,
+  listVersion: 0,
+  listError: false,
+  detailAppid: null,
 };
+
+function savePrefs() { writeLocal(PREFS_KEY, {view: state.view, theme: state.theme, motion: state.motion}); }
+function applyTheme() {
+  const dark = state.theme === 'dark' || (state.theme === 'system' && systemTheme.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.motion = state.motion ? 'reduce' : 'normal';
+  $('btnTheme').innerHTML = icon(dark ? 'sun' : 'moon', 18);
+  $('btnTheme').setAttribute('aria-label', dark ? '切换为浅色主题' : '切换为深色主题');
+  $('segTheme').querySelectorAll('[data-theme]').forEach((b) => b.classList.toggle('is-active', b.dataset.theme === state.theme));
+  $('tgMotion').setAttribute('aria-checked', String(state.motion));
+  syncSeg($('segTheme'));
+}
+function changeTheme(theme) { state.theme = theme; savePrefs(); applyTheme(); }
+function focusSearch() {
+  switchPage('home');
+  $('appInput').focus({preventScroll: true});
+  $('cardAdd').scrollIntoView({behavior: state.motion ? 'auto' : 'smooth', block: 'start'});
+}
+function setJourney(step) {
+  $('journey').querySelectorAll('li').forEach((li, i) => {
+    li.classList.toggle('is-current', i === step);
+    li.classList.toggle('is-done', i < step);
+    if (i === step) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+  });
+}
 
 /* ───────────────────────── 网络 ───────────────────────── */
 
 async function api(path, body) {
+  if (window.SU_PREVIEW) return window.suPreview.request(path, body);
   const opt = { method: body === undefined ? 'GET' : 'POST', headers: {} };
   if (body !== undefined) {
     opt.headers['Content-Type'] = 'application/json';
     opt.body = JSON.stringify(body);
   }
-  const r = await fetch(path, opt);
-  const data = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
-  return data;
+  const controller = new AbortController();
+  opt.signal = controller.signal;
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const r = await fetch(path, opt);
+    const data = await r.json().catch(() => ({ error: 'HTTP ' + r.status }));
+    if (!r.ok) throw new Error(data.error || 'HTTP ' + r.status);
+    return data;
+  } finally { clearTimeout(timer); }
 }
 
 function report(level, message) {
+  if (window.SU_PREVIEW) return;
   try {
     fetch('/api/client-log', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ level: level, message: String(message) }),
-    });
+    }).catch(() => {});
   } catch (e) { /* 日志回传失败就算了 */ }
 }
 
@@ -88,6 +146,7 @@ function hydrateIcons(root) {
 }
 
 function syncSeg(seg) {
+  if (seg && seg.id === 'nav') return;
   const act = seg && seg.querySelector('.seg-btn.is-active');
   const ind = seg && seg.querySelector('.seg-ind');
   if (!act || !ind) return;
@@ -107,6 +166,16 @@ function bindSeg(seg, onPick) {
     syncSeg(seg);
     onPick(b);
   });
+  seg.addEventListener('keydown', (e) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    const buttons = Array.from(seg.querySelectorAll('.seg-btn'));
+    const at = buttons.indexOf(document.activeElement);
+    if (at < 0) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : (at + (['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1) + buttons.length) % buttons.length;
+    buttons[next].click(); buttons[next].focus();
+  });
 }
 
 function setBadge(el, text, tone) {
@@ -122,21 +191,22 @@ function setDot(el, tone) {
 
 function setDock(open) {
   state.logOpen = !!open;
+  if (open) showTool('logs');
   $('logdock').classList.toggle('is-open', state.logOpen);
   $('btnExpand').innerHTML = icon(state.logOpen ? 'chevronDown' : 'chevronUp', 16);
+  $('btnExpand').setAttribute('aria-expanded', String(state.logOpen));
 }
 
 function log(text, level) {
   if (!text) return;
   const box = $('logScroll');
   const frag = document.createDocumentFragment();
-  let reveal = false;
   String(text).split('\n').forEach((ln) => {
     if (!ln.trim()) return;
     const lv = level || lineLevel(ln);
-    if (lv === 'warn' || lv === 'error') reveal = true;
     const row = document.createElement('span');
     row.className = 'log-line ' + lv;
+    row.dataset.level = lv;
     const ts = document.createElement('span');
     ts.className = 'ts';
     ts.textContent = new Date().toTimeString().slice(0, 8);
@@ -148,7 +218,7 @@ function log(text, level) {
   box.appendChild(frag);
   while (box.childElementCount > 3000) box.removeChild(box.firstElementChild);
   $('logCount').textContent = state.logLines + ' 行';
-  if (reveal && !state.logOpen) setDock(true);
+  filterLogs();
   if (state.logAuto) box.scrollTop = box.scrollHeight;
 }
 
@@ -156,6 +226,7 @@ function clearLog() {
   $('logScroll').textContent = '';
   state.logLines = 0;
   $('logCount').textContent = '0 行';
+  filterLogs();
 }
 
 function copyLog() {
@@ -195,9 +266,23 @@ function toast(text, bad) {
 }
 
 let modalResolve = null;
+let modalReturn = null;
+let drawerReturn = null;
+
+function trapFocus(e, root) {
+  if (e.key !== 'Tab') return;
+  const items = Array.from(root.querySelectorAll('button:not([disabled]), a[href], input, select, [tabindex="0"]')).filter((el) => !el.hidden && el.getClientRects().length);
+  if (!items.length) { e.preventDefault(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && (document.activeElement === first || !root.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+}
 
 function confirmDialog(o) {
+  if (!$('drawer').hidden) closeDrawer();
+  if (modalResolve) closeModal(false);
   return new Promise((resolve) => {
+    modalReturn = document.activeElement;
     $('modalIco').className = 'modal-ico ' + (o.tone || 'warn');
     $('modalIco').innerHTML = icon(o.tone === 'bad' ? 'trash' : (o.tone === 'info' ? 'info' : 'alert'), 20);
     $('modalTitle').textContent = o.title || '';
@@ -205,17 +290,30 @@ function confirmDialog(o) {
     $('modalInfo').textContent = o.info || '';
     $('modalOk').textContent = o.ok || '确定';
     $('modalOk').className = 'btn ' + (o.tone === 'bad' ? 'btn-danger' : 'btn-primary');
+    $('modalCancel').hidden = !!o.single;
+    $('modal').hidden = false;
     $('modal').classList.add('is-open');
+    $('app').inert = true;
     modalResolve = resolve;
-    $('modalOk').focus();
+    (o.tone === 'bad' ? $('modalCancel') : $('modalOk')).focus();
   });
 }
 
 function closeModal(v) {
   $('modal').classList.remove('is-open');
+  $('modal').hidden = true;
+  $('app').inert = false;
   const r = modalResolve;
   modalResolve = null;
+  if (modalReturn && modalReturn.isConnected) modalReturn.focus();
+  modalReturn = null;
   if (r) r(v);
+}
+
+function showHelp() {
+  confirmDialog({title: '欢迎来到你的游戏工作台', text: '搜索游戏 → 确认名称和 App ID → 开始准备 → 回到 Steam 查看。',
+    info: '游戏库：点击封面或名称查看详情，切换卡片 / 列表视图。\n需要关注：上次处理未完成或配置异常，可重试。\n设置：管理环境、API Key，以及深浅主题。\n快捷键：Ctrl + K 搜索 · Alt + 1–4 切换页面 · Esc 关闭弹层。'
+      + (window.SU_PREVIEW ? '\n\n当前为离线预览，所有游戏和操作都是演示数据。顶部可以切换成功、部分成功和失败。' : ''), ok: '开始体验', tone: 'info', single: true});
 }
 
 /* ───────────────────────── 主页：状态 ───────────────────────── */
@@ -248,7 +346,7 @@ function renderClient(c) {
   const btn = $('btnClient');
   const back = $('btnRollback');
   if (!t.packages || !t.packages.length) {
-    $('vClient').textContent = '客户端版本：安装包里没有附带清单';
+    $('vClient').textContent = '缺少 payload 客户端清单，暂时无法回退；页面和游戏库仍可查看。';
     btn.disabled = true;
     back.disabled = true;
     return;
@@ -293,7 +391,7 @@ function renderKey(ks) {
 function renderHealth(d) {
   state.health = d;
   setDot($('svcDot'), 'ok');
-  $('svcText').textContent = '服务运行中';
+  $('svcText').textContent = window.SU_PREVIEW ? '离线演示' : '服务运行中';
 
   const ok = !!d.steam_ok;
   $('vDir').textContent = d.steam_dir || '未检测到';
@@ -313,6 +411,12 @@ function renderHealth(d) {
   renderFiles(k);
   renderClient(d.client || {});
   renderKey(d.key || {});
+  const payloadMissing = (k.files || []).some((f) => f.payload_missing);
+  $('btnKernel').disabled = payloadMissing;
+  $('btnKernelText').textContent = payloadMissing ? '缺少 payload，暂不可安装' : '安装 / 修复内核';
+  $('envSummary').textContent = payloadMissing ? '缺少 payload · 查看设置' : (k.ready ? '环境已就绪' : '环境待配置');
+  const key = d.key || {};
+  $('keySummary').textContent = key.valid ? 'Key 有效' : (key.has_key ? 'Key 需检查' : '设置 API Key');
 }
 
 async function refreshHealth() {
@@ -352,7 +456,8 @@ async function installKernel() {
 
 async function saveKey() {
   const v = $('keyInput').value.trim();
-  if (!v) return;
+  if (!v) { toast('请先输入 API Key', true); $('keyInput').focus(); return; }
+  if (!/^[a-f\d]{76}$/i.test(v)) { toast('Key 应为 76 位十六进制字符', true); $('keyInput').focus(); return; }
   $('btnKey').disabled = true;
   log('正在校验 Key…');
   try {
@@ -386,6 +491,79 @@ function showResult(html, tone) {
   el.className = 'result ' + (tone || 'info');
   $('resultIco').innerHTML = icon(tone === 'ok' ? 'checkCircle' : (tone === 'bad' ? 'xCircle' : 'info'), 17);
   $('resultText').innerHTML = html;
+  if (state.page === 'home') requestAnimationFrame(() => ($('resultActions').hidden ? el : $('resultActions')).scrollIntoView({behavior: state.motion ? 'auto' : 'smooth', block: 'nearest'}));
+}
+
+/* 搜索和选择共用正式接口；预览仅替换 api() 的数据来源。 */
+async function searchGames() {
+  const query = $('appInput').value.trim();
+  if (!query) { $('gameSearchStatus').textContent = '请输入游戏名称、Steam 链接或 App ID。'; return; }
+  const version = ++state.searchVersion;
+  if (!state.curJob && !state.submitting) {
+    $('result').hidden = true; $('resultActions').hidden = true; $('btnRetry').hidden = true;
+    setBadge($('bJob'), '搜索中', 'info');
+  }
+  setJourney(0);
+  state.selectedGame = null;
+  state.gameResults = [];
+  $('selectedGame').hidden = true;
+  $('btnConfirmGo').hidden = true;
+  $('gameSearchResults').innerHTML = '';
+  $('btnGo').disabled = true;
+  $('gameSearchResults').setAttribute('aria-busy', 'true');
+  $('gameSearchStatus').textContent = '正在查找游戏…';
+  try {
+    const data = await api('/api/search?q=' + encodeURIComponent(query));
+    if (version !== state.searchVersion) return;
+    if (data.error) throw new Error(data.error);
+    state.gameResults = data.results || [];
+    $('gameSearchResults').classList.toggle('has-single', state.gameResults.length === 1);
+    $('gameSearchResults').innerHTML = state.gameResults.map((g, index) =>
+      '<button class="game-choice" data-game="' + index + '" aria-pressed="false">'
+      + (g.cover ? '<img src="' + esc(g.cover) + '" alt="" />' : '<div class="game-art">' + icon('gamepad', 30) + '</div>')
+      + '<span class="game-info"><b>' + esc(g.name) + '</b><small>App ID ' + esc(g.appid) + '</small></span></button>').join('');
+    $('gameSearchStatus').textContent = state.gameResults.length ? '找到 ' + state.gameResults.length + ' 个结果，请选择游戏。' : '没有找到游戏，试试英文名、商店链接或 App ID。';
+    if (state.gameResults.length === 1) selectGame(0);
+  } catch (e) {
+    if (version === state.searchVersion) $('gameSearchStatus').textContent = '搜索失败：' + e.message;
+  } finally {
+    if (version === state.searchVersion) {
+      $('btnGo').disabled = false;
+      $('gameSearchResults').setAttribute('aria-busy', 'false');
+      if (!state.curJob && !state.submitting) setBadge($('bJob'), state.selectedGame ? '待确认' : '空闲', '');
+    }
+  }
+}
+
+function selectGame(index) {
+  const game = state.gameResults[index];
+  if (!game) return;
+  state.selectedGame = game;
+  setJourney(1);
+  $('gameSearchResults').querySelectorAll('[data-game]').forEach((el) => {
+    const selected = Number(el.dataset.game) === index;
+    el.classList.toggle('is-selected', selected);
+    el.setAttribute('aria-pressed', String(selected));
+  });
+  $('selectedGame').innerHTML = icon('checkCircle', 21) + '<div><b>' + esc(game.name) + '</b><small>已选择 · App ID ' + esc(game.appid) + '</small></div>';
+  $('selectedGame').hidden = false;
+  $('btnConfirmGo').hidden = false;
+  $('btnConfirmGo').disabled = !!state.curJob || state.submitting;
+  if (!state.curJob && !state.submitting) setBadge($('bJob'), '待确认', 'info');
+}
+
+function recordAction(j) {
+  const game = state.activeGame;
+  state.recent.unshift({appid: String(j.appid || ''), name: game && String(game.appid) === String(j.appid) ? game.name : 'App ID ' + j.appid, state: j.state, message: j.error || (j.summary || {}).message || '处理结束', time: Date.now() / 1000});
+  state.recent = state.recent.slice(0, 6);
+  if (!window.SU_PREVIEW) writeLocal(RECENT_KEY, state.recent);
+  renderRecent();
+}
+
+function renderRecent() {
+  if (!state.recent.length) return;
+  const labels = {done: ['准备完成', 'ok'], partial: ['部分成功', 'warn'], error: ['失败', 'bad']};
+  $('recentActions').innerHTML = state.recent.map((r, i) => '<div class="recent-action"><div><b>' + esc(r.name) + '</b><small>' + esc(agoText(r.time) + ' · ' + r.message) + '</small></div><span class="badge ' + labels[r.state][1] + '">' + labels[r.state][0] + '</span><button class="icon-btn" data-recent="' + i + '" title="再次选择此游戏" aria-label="再次选择 ' + esc(r.name) + '">' + icon('arrowRight', 15) + '</button></div>').join('');
 }
 
 function setProgress(id, pct) {
@@ -407,47 +585,73 @@ function hideProgress(id) {
   el.firstElementChild.style.width = '0%';
 }
 
-async function go() {
-  const v = $('appInput').value.trim();
+async function go(target, source = 'add') {
+  const v = typeof target === 'string' ? target : (state.selectedGame || {}).appid;
   if (!v) return;
-  if (state.curJob) {
-    log('已有任务在进行，请等它结束。', 'error');
+  if (state.curJob || state.submitting) {
+    toast('已有任务在进行，请等它结束', true);
     return;
   }
+  state.submitting = true;
+  state.activeGame = state.rows.find((g) => String(g.appid) === String(v))
+    || (state.selectedGame && String(state.selectedGame.appid) === String(v) ? state.selectedGame : {appid: String(v), name: 'App ID ' + v});
+  state.jobStarted = Date.now();
+  state.jobFrom = source;
+  $('btnConfirmGo').disabled = true;
+  $('btnRetry').hidden = true;
+  $('resultActions').hidden = true;
+  setBadge($('bJob'), '提交中', 'info');
+  setJourney(1);
+  if (state.rows.length) renderList();
   let r;
   try {
     r = await api('/api/unlock', { target: v });
+    if (!r.job) throw new Error(r.error || '服务没有返回任务编号');
   } catch (e) {
-    log('提交失败：' + e, 'error');
-    return;
-  }
-  if (r.error) {
-    setBadge($('bJob'), '失败', 'bad');
-    showResult(esc('无法开始：' + r.error), 'bad');
-    log(r.error, 'error');
+    state.submitting = false;
+    finishJob({appid: String(v), state: 'error', error: '无法开始：' + e.message});
     return;
   }
   state.curJob = r.job;
-  state.jobFrom = 'add';
-  $('btnGo').disabled = true;
+  state.submitting = false;
+  if (source === 'manage') setRowBusy(v, true);
+  renderList();
   setBadge($('bJob'), '进行中', 'info');
-  showResult(esc('正在处理 appid ' + r.appid + ' …'), 'info');
+  showResult('<b>' + esc(state.activeGame.name) + '</b><br>正在准备，请稍候…', 'info');
   setProgress('addProgress', null);
   log('已提交任务 appid=' + r.appid);
-  setDock(true);
   pollJob(r.job);
 }
 
 async function pollJob(jid) {
+  const started = Date.now();
+  let failures = 0;
   for (;;) {
     await sleep(800);
     let j;
     try {
       j = await api('/api/job?id=' + jid);
     } catch (e) {
+      if (++failures >= 3) {
+        finishJob({appid: (state.activeGame || {}).appid, state: 'error', error: '服务连接中断；后台任务可能仍在运行，请确认后再重试。'});
+        return;
+      }
       continue;
     }
-    if (j.state === 'running') continue;
+    failures = 0;
+    if (j.state === 'running') {
+      const total = Number(j.total) || 0;
+      const done = Number((j.progress || {}).done) || 0;
+      if (total) setProgress('addProgress', Math.round(done * 100 / total));
+      const elapsed = Math.round((Date.now() - state.jobStarted) / 1000);
+      $('resultText').innerHTML = '<b>' + esc((state.activeGame || {}).name || '正在准备') + '</b><br>'
+        + (total ? '处理进度 ' + Math.round(done * 100 / total) + '% · ' : '正在下载清单与准备配置 · ') + '已用时 ' + elapsed + ' 秒';
+      if (Date.now() - started > 15 * 60 * 1000) {
+        finishJob({appid: j.appid, state: 'error', error: '等待任务超时；请检查日志和后台任务状态。'});
+        return;
+      }
+      continue;
+    }
     finishJob(j);
     return;
   }
@@ -455,40 +659,49 @@ async function pollJob(jid) {
 
 function finishJob(j) {
   state.curJob = null;
+  state.submitting = false;
+  queueFinished(j);
   const fromManage = state.jobFrom === 'manage';
   state.jobFrom = null;
   hideProgress('addProgress');
-  if (!fromManage) $('btnGo').disabled = false;
+  $('btnConfirmGo').disabled = false;
   log((j.log || []).join('\n'));
   const s = j.summary || {};
+  recordAction(j);
+  setJourney(j.state === 'done' ? 2 : 1);
+  $('resultActions').hidden = false;
+  state.retryTarget = j.state === 'done' ? null : String(j.appid || '');
+  $('btnRetry').hidden = !state.retryTarget;
   if (j.state === 'error') {
-    log('失败：' + j.error, 'error');
+    const message = j.error || '任务未完成，请查看日志。';
+    log('失败：' + message, 'error');
+    setBadge($('bJob'), '失败', 'bad');
+    showResult('<b>这次准备未完成</b><br>' + esc(message), 'bad');
     if (fromManage) {
       setRowBusy(j.appid, false);
-      loadList();
-    } else {
-      setBadge($('bJob'), '失败', 'bad');
-      showResult(esc('失败：' + j.error), 'bad');
+      toast('更新失败，可以重试或查看游戏详情', true);
     }
+    loadList();
     return;
   }
   if (fromManage) {
     setRowBusy(j.appid, false);
     log('appid ' + j.appid + ' 更新完成：清单 ' + s.ok + '/' + s.total
       + '，耗时 ' + s.elapsed + 's');
-    toast('更新完成');
-    loadList();
-    return;
+    toast(j.state === 'partial' ? '部分成功，请查看日志后重试' : '更新完成', j.state === 'partial');
+    if (j.state === 'partial') log(s.message, 'warn');
   }
   const i = s.inspect || {};
-  setBadge($('bJob'), '完成', 'ok');
+  const partial = j.state === 'partial';
+  setBadge($('bJob'), partial ? '部分成功' : '准备完成', partial ? 'warn' : 'ok');
   showResult(
-    '<b>完成</b> · 清单 ' + esc(s.ok) + '/' + esc(s.total) + ' · 耗时 ' + esc(s.elapsed) + 's<br>'
-    + 'lua ' + (i.lua ? '<b>已写入</b>' : '<b>未生成</b>')
+    '<b>' + (partial ? '部分成功' : '准备完成') + '</b> · 清单 ' + esc(s.ok) + '/' + esc(s.total) + ' · 耗时 ' + esc(s.elapsed) + 's<br>'
+    + '游戏配置 ' + (i.lua ? '<b>已写入</b>' : '<b>未生成</b>')
     + ' · 清单落盘 ' + esc(i.manifests) + '/' + esc(i.depots)
     + (i.installed ? ' · <b>游戏已安装</b>' : '')
-    + '<br><span class="dim">重启 Steam 后在库里点安装即可。</span>', 'ok');
-  toast('入库完成');
+    + '<br><span>' + esc(s.message || (partial ? '部分内容未就绪，请查看日志并重试。' : '等待 Steam 刷新；准备完成不代表游戏已经安装。')) + '</span>', partial ? 'warn' : 'ok');
+  if (!fromManage) toast(partial ? '部分成功，请重试未完成内容' : '准备完成', partial);
+  loadList();
   refreshHealth();
 }
 
@@ -528,15 +741,9 @@ async function restoreClient() {
 }
 
 async function pollClient(jid) {
-  for (;;) {
-    await sleep(700);
-    let j;
-    try {
-      j = await api('/api/job?id=' + jid);
-    } catch (e) {
-      continue;
-    }
-    if (j.state === 'running') {
+  let j;
+  try {
+    j = await waitTask(jid, 700, (j) => {
       const total = j.total || 0;
       const done = (j.progress || {}).done || 0;
       const pct = total ? Math.round(done * 100 / total) : null;
@@ -544,8 +751,8 @@ async function pollClient(jid) {
         setProgress('clientProgress', pct);
         $('btnClientText').textContent = '下载中 ' + pct + '%';
       }
-      continue;
-    }
+    });
+  } catch (e) { j = {state: 'error', error: e.message}; }
     state.clientJob = null;
     hideProgress('clientProgress');
     $('btnClientText').textContent = '回退到 2026-05 客户端';
@@ -553,7 +760,20 @@ async function pollClient(jid) {
     if (j.state === 'error') log('失败：' + j.error, 'error');
     else toast('客户端已回退到 2026-05');
     refreshHealth();
-    return;
+}
+
+async function waitTask(jid, interval, progress) {
+  const started = Date.now();
+  let failures = 0;
+  for (;;) {
+    await sleep(interval);
+    let j;
+    try { j = await api('/api/job?id=' + encodeURIComponent(jid)); }
+    catch (e) { if (++failures >= 3) throw new Error('服务连接中断；后台任务可能仍在运行，请检查后再重试。'); continue; }
+    failures = 0;
+    if (j.state !== 'running') return j;
+    if (Date.now() - started > 15 * 60 * 1000) throw new Error('等待任务超时，请检查日志和后台任务状态。');
+    progress(j);
   }
 }
 
@@ -583,7 +803,7 @@ async function rollbackClient() {
 function matchRow(r) {
   if (state.filter === 'installed') return !!r.installed;
   if (state.filter === 'missing') return !r.installed;
-  if (state.filter === 'todo') return (r.manifests || 0) < (r.depots || 0);
+  if (state.filter === 'todo') return !!r.attention;
   return true;
 }
 
@@ -612,20 +832,24 @@ function rowHtml(r) {
     ? '<img class="row-cover" src="' + esc(r.cover) + '" alt="" loading="lazy">'
     : '<div class="row-cover-ph">' + icon('image', 20) + '</div>';
   const parts = ['App ID ' + r.appid, '密钥 ' + (r.depots || 0) + ' 个',
-    '清单 ' + (r.manifests || 0) + '/' + (r.depots || 0)];
+    '匹配的清单缓存 ' + (r.manifests || 0) + ' 个'];
   if (r.installed) parts.push('已装 ' + humanSize((r.acf || {}).size));
-  const busy = state.curJob && state.jobFrom === 'manage' && state.busyAppid === r.appid;
-  return '<div class="row' + (busy ? ' is-busy' : '') + '" data-appid="' + esc(r.appid) + '">'
-    + cover
-    + '<div class="row-main"><div class="row-title">' + esc(r.name || '未命名游戏') + '</div>'
-    + '<div class="row-meta">' + esc(parts.join(' · ')) + '</div></div>'
+  const busy = state.curJob && String((state.activeGame || {}).appid) === String(r.appid);
+  const disabled = state.curJob || state.submitting ? ' disabled' : '';
+  return '<div class="row' + (busy ? ' is-busy' : '') + (workspace.selected.has(String(r.appid)) ? ' is-selected' : '') + '" data-appid="' + esc(r.appid) + '">'
+    + '<label class="game-select"><input type="checkbox" data-select-game="' + esc(r.appid) + '" aria-label="选择 ' + esc(r.name || r.appid) + '"' + (workspace.selected.has(String(r.appid)) ? ' checked' : '') + '></label>'
+    + '<button class="cover-button" data-act="detail" aria-label="查看 ' + esc(r.name || r.appid) + ' 的详情">' + cover + '</button>'
+    + '<div class="row-main"><div class="row-title"><button class="row-title-button" data-act="detail">' + esc(r.name || '未命名游戏') + '</button></div>'
+    + '<div class="row-meta">' + esc(parts.join(' · ')) + '</div><div class="hint">' + esc(r.status_note || '尚未验证') + '</div></div>'
     + '<div class="row-side"><span class="badge ' + (r.installed ? 'ok' : '') + '">'
     + (r.installed ? '已安装' : '未安装') + '</span>'
+    + (r.attention ? '<span class="badge warn">需要关注</span>' : '')
     + '<div class="row-actions">'
+    + '<button class="btn btn-quiet btn-sm" data-act="repair">' + icon('folder',14) + '修复 / 导入</button>'
     + '<button class="btn btn-quiet btn-sm" data-act="trainer">' + icon('download', 14) + '修改器</button>'
-    + '<button class="btn btn-quiet btn-sm" data-act="update">' + icon('refresh', 14)
-    + (busy ? '更新中…' : '更新') + '</button>'
-    + '<button class="btn btn-danger btn-sm" data-act="remove">' + icon('trash', 14) + '移除</button>'
+    + '<button class="btn btn-quiet btn-sm" data-act="update"' + disabled + '>' + icon('refresh', 14)
+    + (busy ? '准备中…' : r.attention ? '重试' : '更新') + '</button>'
+    + '<button class="btn btn-danger btn-sm" data-act="remove"' + disabled + '>' + icon('trash', 14) + '移除</button>'
     + '</div></div></div>';
 }
 
@@ -635,32 +859,37 @@ function counts() {
     all: rows.length,
     installed: rows.filter((r) => r.installed).length,
     missing: rows.filter((r) => !r.installed).length,
-    todo: rows.filter((r) => (r.manifests || 0) < (r.depots || 0)).length,
+    todo: rows.filter((r) => r.attention).length,
   };
 }
 
 function renderList() {
   const c = counts();
-  const labels = { all: '全部', installed: '已安装', missing: '未安装', todo: '待补全' };
+  const labels = { all: '全部', installed: '已安装', missing: '未安装', todo: '需要关注' };
   $('segFilter').querySelectorAll('.seg-btn').forEach((b) => {
     b.textContent = labels[b.dataset.filter] + ' ' + c[b.dataset.filter];
   });
   $('stAll').textContent = c.all;
+  $('navLibraryCount').textContent = c.all;
   $('stInstalled').textContent = c.installed;
   $('stTodo').textContent = c.todo;
   $('libSummary').textContent = c.all ? c.all + ' 个游戏 · ' + c.installed + ' 已安装' : '—';
   $('libBar').toggleAttribute('disabled', !c.all);
 
   const shown = sortRows(state.rows.filter((r) => matchRow(r) && searchRow(r)));
+  $('libList').classList.toggle('is-grid', state.view === 'grid');
   $('libList').innerHTML = shown.map(rowHtml).join('');
   const empty = $('libEmpty');
   empty.hidden = shown.length > 0;
   if (!shown.length) {
-    $('libEmptyText').textContent = !c.all
-      ? '还没有入库任何游戏。到「主页」贴个链接就能添加。'
+    $('libEmptyText').textContent = state.listError ? '暂时无法读取游戏库，请检查服务连接后重试。' : !c.all
+      ? '还没有添加游戏。到「添加游戏」搜索名称或贴入链接。'
       : (state.search.trim() ? '没有匹配「' + state.search.trim() + '」的游戏。' : '这个筛选下没有游戏。');
   }
+  $('btnLibraryEmpty').textContent = state.listError ? '重试读取' : !c.all ? '添加第一款游戏' : '清除筛选';
+  if (state.detailAppid && !$('drawer').hidden) renderDetail();
   syncAllSegs();
+  syncSelection();
 }
 
 function showSkeleton() {
@@ -671,21 +900,29 @@ function showSkeleton() {
 }
 
 async function loadList() {
-  showSkeleton();
+  const version = ++state.listVersion;
+  if (state.page === 'lib' && !state.rows.length) showSkeleton();
+  else $('libSummary').textContent = '刷新中…';
   try {
-    state.rows = (await api('/api/list')) || [];
+    const rows = await api('/api/list');
+    if (version !== state.listVersion) return;
+    if (!Array.isArray(rows)) throw new Error((rows || {}).error || '游戏库数据格式异常');
+    state.rows = rows;
+    state.listError = false;
     state.metaDone.clear();
     renderList();
-    fetchMetaLoop(0);
+    fetchMetaLoop(0, version);
   } catch (e) {
-    state.rows = [];
+    if (version !== state.listVersion) return;
+    state.listError = true;
     renderList();
+    $('libSummary').textContent = '读取失败 · 请刷新重试';
     log('读取已入库列表失败：' + e, 'error');
   }
 }
 
-async function fetchMetaLoop(round) {
-  if (round > 8) return;
+async function fetchMetaLoop(round, version) {
+  if (round > 8 || version !== state.listVersion) return;
   const todo = state.rows
     .filter((r) => r.appid && (!r.name || !r.cover))
     .map((r) => String(r.appid))
@@ -697,7 +934,7 @@ async function fetchMetaLoop(round) {
   } catch (e) {
     return;
   }
-  if (!meta) return;
+  if (!meta || version !== state.listVersion) return;
   let changed = false;
   Object.keys(meta).forEach((appid) => {
     state.metaDone.add(appid);
@@ -708,7 +945,7 @@ async function fetchMetaLoop(round) {
     if (info.cover && info.cover !== row.cover) { row.cover = info.cover; changed = true; }
   });
   if (changed) renderList();
-  fetchMetaLoop(round + 1);
+  fetchMetaLoop(round + 1, version);
 }
 
 function setRowBusy(appid, busy) {
@@ -722,30 +959,17 @@ function setRowBusy(appid, busy) {
 }
 
 async function updateGame(appid) {
-  if (state.curJob) {
-    log('已有任务在进行，请等它结束。', 'error');
-    return;
-  }
-  const r = await api('/api/unlock', { target: appid });
-  if (r.error) {
-    log(r.error, 'error');
-    return;
-  }
-  state.curJob = r.job;
-  state.jobFrom = 'manage';
-  setRowBusy(appid, true);
-  log('已提交更新任务 appid=' + r.appid);
-  pollJob(r.job);
+  await go(String(appid), 'manage');
 }
 
 async function removeGame(appid) {
-  if (state.curJob) {
+  if (state.curJob || state.submitting) {
     log('已有任务在进行，请等它结束。', 'error');
     return;
   }
   const ok = await confirmDialog({
     title: '移除游戏',
-    text: '确定移除 appid ' + appid + ' 吗？',
+    text: '确定移除「' + ((state.rows.find((r) => String(r.appid) === String(appid)) || {}).name || 'App ID ' + appid) + '」吗？',
     info: '会删除它的 lua 授权文件，已下载的清单保留。重启 Steam 后生效。',
     ok: '移除',
     tone: 'bad',
@@ -762,6 +986,49 @@ async function removeGame(appid) {
   }
   loadList();
   refreshHealth();
+}
+
+function openDetail(appid, trigger = document.activeElement) {
+  const row = state.rows.find((r) => String(r.appid) === String(appid));
+  if (!row) return;
+  drawerReturn = trigger;
+  state.detailAppid = String(appid);
+  renderDetail();
+  $('drawer').hidden = false;
+  $('app').inert = true;
+  $('btnCloseDrawer').focus();
+}
+
+function closeDrawer() {
+  const appid = state.detailAppid;
+  $('drawer').hidden = true;
+  $('app').inert = false;
+  state.detailAppid = null;
+  if (drawerReturn && drawerReturn.isConnected) drawerReturn.focus();
+  else {
+    const current = $('libList').querySelector('[data-appid="' + CSS.escape(String(appid)) + '"] [data-act="detail"]');
+    (current || $('tab-lib')).focus();
+  }
+  drawerReturn = null;
+}
+
+function renderDetail() {
+  const r = state.rows.find((g) => String(g.appid) === state.detailAppid);
+  if (!r) { closeDrawer(); return; }
+  const next = r.attention ? '重试准备，完成后回到 Steam 查看。' : r.installed ? '游戏已安装。需要重新准备配置时，可以点击「更新配置」。' : '配置准备后，等待 Steam 刷新，再从 Steam 安装游戏。';
+  const blocked = state.curJob || state.submitting ? ' disabled' : '';
+  $('detailBody').innerHTML = (r.cover ? '<img class="detail-cover" src="' + esc(r.cover) + '" alt="">' : '<div class="detail-cover detail-art">' + icon('gamepad', 52) + '</div>')
+    + '<h2 id="detailTitle">' + esc(r.name || 'App ID ' + r.appid) + '</h2><div class="detail-badges"><span class="badge ' + (r.installed ? 'ok' : '') + '">' + (r.installed ? 'Steam 已安装' : 'Steam 未安装') + '</span>' + (r.attention ? '<span class="badge warn">需要关注</span>' : '') + '</div>'
+    + '<div class="detail-status' + (r.attention ? ' warn' : '') + '"><b>下一步</b><p>' + esc(next) + '</p><p>' + esc(r.status_note || '') + '</p></div>'
+    + '<dl class="kv detail-kv">' + [['App ID', r.appid], ['游戏配置', r.lua ? '已写入' : '未生成'], ['Depot 密钥', (r.depots || 0) + ' 个'], ['匹配清单缓存', (r.manifests || 0) + ' 个'], ['安装体积', r.installed ? humanSize((r.acf || {}).size) : '尚未安装'], ['最近更新', agoText(r.mtime)]].map(([k, v]) => '<div class="kv-row"><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>').join('') + '</dl>'
+    + '<p class="hint" style="margin-top:12px">缓存可能被 Steam 自动清理。缓存数量与 Steam 安装状态分别记录。</p><div class="detail-links"><button class="btn btn-quiet btn-sm" data-detail="copy">' + icon('copy',14) + '复制 App ID</button><a class="btn btn-quiet btn-sm" href="https://store.steampowered.com/app/' + encodeURIComponent(r.appid) + '/" target="_blank" rel="noreferrer">' + icon('external',14) + '商店页面</a></div>';
+  $('detailActions').innerHTML = '<button class="btn btn-primary" data-detail="update"' + blocked + '>' + icon('refresh',16) + (r.attention ? '重试准备' : '更新配置') + '</button><button class="btn btn-ghost" data-detail="trainer">修改器</button><button class="btn btn-danger" data-detail="remove"' + blocked + '>移除</button>';
+}
+
+function copyText(text, message) {
+  const done = () => toast(message);
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+  else fallbackCopy(text, done);
 }
 
 /* ───────────────────────── 修改器 / 下载 ───────────────────────── */
@@ -898,15 +1165,9 @@ async function trainerGet(pick) {
 }
 
 async function pollTrainer(jid) {
-  for (;;) {
-    await sleep(600);
-    let j;
-    try {
-      j = await api('/api/job?id=' + jid);
-    } catch (e) {
-      continue;
-    }
-    if (j.state === 'running') {
+  let j;
+  try {
+    j = await waitTask(jid, 600, (j) => {
       const total = j.total || 0;
       const done = (j.progress || {}).done || 0;
       if (total) {
@@ -914,8 +1175,8 @@ async function pollTrainer(jid) {
         setProgress('trProgress', pct);
         setBadge($('bTrainer'), '下载中 ' + pct + '%', 'info');
       }
-      continue;
-    }
+    });
+  } catch (e) { j = {state: 'error', error: e.message}; }
     state.tr.job = null;
     hideProgress('trProgress');
     log((j.log || []).join('\n'), j.state === 'error' ? 'error' : null);
@@ -927,8 +1188,6 @@ async function pollTrainer(jid) {
       toast('修改器已下载');
       loadTrainers();
     }
-    return;
-  }
 }
 
 async function loadTrainers() {
@@ -961,6 +1220,7 @@ function renderTrDone() {
 async function openTrainer(name) {
   const r = await api('/api/trainer-open', { name: name });
   if (!r.ok) log(r.msg || '打开失败', 'error');
+  else if (r.msg) toast(r.msg);
 }
 
 async function removeTrainer(name) {
@@ -1034,11 +1294,13 @@ async function toggleWorkshop() {
 /* ───────────────────────── 页面切换 ───────────────────────── */
 
 function switchPage(page) {
+  if (!['home', 'lib', 'dl', 'settings'].includes(page)) return;
   state.page = page;
-  ['home', 'lib', 'dl'].forEach((p) => { $('page-' + p).hidden = p !== page; });
+  $('pageTitle').textContent = {home: '添加游戏', lib: '游戏库', dl: '工具', settings: '设置'}[page];
+  ['home', 'lib', 'dl', 'settings'].forEach((p) => { $('page-' + p).hidden = p !== page; });
   const act = $('nav').querySelector('.seg-btn[data-page="' + page + '"]');
   if (act) {
-    $('nav').querySelectorAll('.seg-btn').forEach((x) => x.classList.toggle('is-active', x === act));
+    $('nav').querySelectorAll('.seg-btn').forEach((x) => { x.classList.toggle('is-active', x === act); x.setAttribute('aria-selected', String(x === act)); x.tabIndex = x === act ? 0 : -1; });
   }
   $('main').scrollTop = 0;
   if (page === 'lib') loadList();
@@ -1058,14 +1320,34 @@ function init() {
   $('btnCopy').innerHTML = icon('copy', 15);
   $('btnClear').innerHTML = icon('trash', 15);
   $('keyLink').href = KEY_URL;
-  $('bm').textContent = "javascript:(function(){var m=location.pathname.match(/\\/app\\/(\\d+)/);"
-    + "if(!m){alert('请在 Steam 游戏页面使用');return}"
-    + "window.open('http://127.0.0.1:" + location.port + "/go?appid='+m[1],'_blank')})()";
   hydrateIcons();
+  applyTheme();
+  setJourney(0);
+  if (!window.SU_PREVIEW) {
+    const saved = readLocal(RECENT_KEY, []);
+    state.recent = Array.isArray(saved) ? saved.filter((r) => r && /^\d+$/.test(r.appid) && ['done', 'partial', 'error'].includes(r.state)).slice(0, 6) : [];
+    renderRecent();
+  }
+  $('segView').querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('is-active', b.dataset.view === state.view));
 
   bindSeg($('nav'), (b) => switchPage(b.dataset.page));
   bindSeg($('segFilter'), (b) => { state.filter = b.dataset.filter; renderList(); });
   bindSeg($('segSort'), (b) => { state.sort = b.dataset.sort; renderList(); });
+  bindSeg($('segView'), (b) => { state.view = b.dataset.view; savePrefs(); renderList(); });
+  bindSeg($('segTheme'), (b) => changeTheme(b.dataset.theme));
+  $('btnTheme').onclick = () => changeTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  systemTheme.addEventListener('change', () => { if (state.theme === 'system') applyTheme(); });
+  $('tgMotion').onclick = () => { state.motion = !state.motion; savePrefs(); applyTheme(); };
+  $('btnQuickSearch').onclick = focusSearch;
+  $('btnHelp').onclick = showHelp;
+  $('btnHomeLibrary').onclick = $('btnResultLibrary').onclick = () => switchPage('lib');
+  $('btnResultLog').onclick = () => setDock(true);
+  $('btnLibraryAdd').onclick = focusSearch;
+  $('btnLibraryEmpty').onclick = () => {
+    if (state.listError) loadList();
+    else if (!state.rows.length) focusSearch();
+    else { state.filter = 'all'; state.search = ''; $('searchInput').value = ''; $('segFilter').querySelectorAll('[data-filter]').forEach((b) => b.classList.toggle('is-active', b.dataset.filter === 'all')); renderList(); }
+  };
 
   $('btnRefresh').onclick = () => {
     refreshHealth();
@@ -1073,8 +1355,23 @@ function init() {
     if (state.page === 'dl') { loadTrainers(); refreshWorkshop(); }
   };
   $('btnReload').onclick = () => loadList();
-  $('btnGo').onclick = go;
-  $('appInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  $('btnGo').onclick = searchGames;
+  $('appInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') searchGames(); });
+  $('appInput').addEventListener('input', () => {
+    ++state.searchVersion; state.selectedGame = null; state.gameResults = [];
+    $('gameSearchResults').innerHTML = ''; $('gameSearchResults').setAttribute('aria-busy', 'false');
+    $('selectedGame').hidden = true; $('btnConfirmGo').hidden = true; $('btnGo').disabled = false;
+    $('gameSearchStatus').textContent = $('appInput').value.trim() ? '输入已改变，请重新搜索。' : '搜索后选择一个游戏，确认名称和 App ID。';
+    if (!state.curJob && !state.submitting) { setJourney(0); setBadge($('bJob'), '空闲', ''); $('result').hidden = true; $('resultActions').hidden = true; $('btnRetry').hidden = true; }
+  });
+  $('gameSearchResults').onclick = (e) => { const b = e.target.closest('[data-game]'); if (b) selectGame(Number(b.dataset.game)); };
+  document.querySelectorAll('[data-query]').forEach((b) => { b.onclick = () => { $('appInput').value = b.dataset.query; searchGames(); }; });
+  $('btnConfirmGo').onclick = () => go();
+  $('btnRetry').onclick = () => { switchPage('home'); go(state.retryTarget); };
+  $('btnEnv').onclick = $('btnKeySettings').onclick = () => switchPage('settings');
+  $('btnTools').onclick = () => switchPage('dl');
+  $('btnOpenLibrary').onclick = () => switchPage('lib');
+  $('recentActions').onclick = (e) => { const b = e.target.closest('[data-recent]'); if (b) { switchPage('home'); $('appInput').value = state.recent[Number(b.dataset.recent)].appid; searchGames(); } };
   $('btnKernel').onclick = installKernel;
   $('btnKey').onclick = saveKey;
   $('keyInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') saveKey(); });
@@ -1118,45 +1415,78 @@ function init() {
   $('modalOk').onclick = () => closeModal(true);
   $('modalCancel').onclick = () => closeModal(false);
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeModal(false); });
+  $('btnCloseDrawer').onclick = closeDrawer;
+  $('drawer').addEventListener('click', (e) => {
+    if (e.target === $('drawer')) { closeDrawer(); return; }
+    const b = e.target.closest('[data-detail]');
+    if (!b) return;
+    const appid = state.detailAppid;
+    const row = state.rows.find((r) => String(r.appid) === appid);
+    if (b.dataset.detail === 'copy') { copyText(appid, 'App ID 已复制'); return; }
+    closeDrawer();
+    if (b.dataset.detail === 'update') runAction(() => updateGame(appid));
+    else if (b.dataset.detail === 'remove') runAction(() => removeGame(appid));
+    else if (b.dataset.detail === 'trainer') openTrainerFor(row);
+  });
   document.addEventListener('keydown', (e) => {
-    if (!modalResolve) return;
-    if (e.key === 'Escape') closeModal(false);
-    if (e.key === 'Enter') closeModal(true);
+    if (modalResolve) { if (e.key === 'Escape') { e.preventDefault(); closeModal(false); } else trapFocus(e, $('modal')); return; }
+    if (!$('drawer').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); } else trapFocus(e, $('drawer')); return; }
+    const typing = e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable="true"]');
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); focusSearch(); }
+    else if (e.altKey && /^[1-4]$/.test(e.key)) { e.preventDefault(); switchPage(['home','lib','dl','settings'][Number(e.key)-1]); }
+    else if (!typing && e.key === '/') { e.preventDefault(); focusSearch(); }
   });
 
   $('libList').addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const appid = b.closest('.row').dataset.appid;
-    if (b.dataset.act === 'update') updateGame(appid);
+    if (b.dataset.act === 'detail') openDetail(appid, b);
+    else if (b.dataset.act === 'repair') repairGame(appid);
+    else if (b.dataset.act === 'update') runAction(() => updateGame(appid));
     else if (b.dataset.act === 'trainer') {
       openTrainerFor(state.rows.find((r) => String(r.appid) === String(appid)));
-    } else removeGame(appid);
+    } else runAction(() => removeGame(appid));
   });
+
+  document.addEventListener('error', (e) => {
+    if (e.target.tagName !== 'IMG') return;
+    const img = e.target, fallback = document.createElement('div');
+    fallback.className = img.classList.contains('row-cover') ? 'row-cover-ph' : img.classList.contains('detail-cover') ? 'detail-cover detail-art' : 'game-art';
+    fallback.innerHTML = icon('gamepad', 30); img.replaceWith(fallback);
+  }, true);
+  document.addEventListener('su-preview-notice', (e) => toast(e.detail));
+  ['btnClient', 'btnRollback', 'btnKey', 'btnKernel', 'btnDir'].forEach((id) => { const action = $(id).onclick; $(id).onclick = () => runAction(action); });
 
   window.addEventListener('resize', syncAllSegs);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncAllSegs);
   window.addEventListener('focus', refreshHealth);
 
+  initWorkspace();
   setDock(false);
   refreshHealth();
+  loadList();
 
   if (location.pathname === '/go') {
     const appid = new URLSearchParams(location.search).get('appid');
     if (appid) {
       $('appInput').value = appid;
-      go();
+      go(appid);
     }
   } else {
     const qs = new URLSearchParams(location.search);
     const page = qs.get('page');
-    if (page === 'lib' || page === 'dl') switchPage(page);
+    if (['lib', 'dl', 'settings'].includes(page)) switchPage(page);
     const q = qs.get('q');
     if (page === 'dl' && q) {
       $('trInput').value = q;
       trainerSearch();
     }
   }
+}
+
+function runAction(action) {
+  Promise.resolve().then(action).catch((e) => { log(e.message || String(e), 'error'); toast(e.message || '操作失败，请查看日志', true); });
 }
 
 init();
