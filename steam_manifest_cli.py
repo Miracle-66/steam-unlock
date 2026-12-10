@@ -127,8 +127,8 @@ def configure_paths(steam_dir=None):
                     or os.path.join(STEAM_DIR, "config", "stplug-in"))
     CONFIG_VDF = os.path.join(STEAM_DIR, "config", "config.vdf")
 
-STATE_DIR = os.path.join(os.path.expanduser("~"), ".workbuddy",
-                         "steam-manifest-cli")
+STATE_DIR = os.environ.get("SM_STATE_DIR") or os.path.join(
+    os.path.expanduser("~"), ".workbuddy", "steam-manifest-cli")
 STATE_FILE = os.path.join(STATE_DIR, "state.json")
 
 KEY_URL = "https://manifesthub2.filegear-sg.me"

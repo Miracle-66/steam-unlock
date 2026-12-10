@@ -3,8 +3,12 @@ dist/
 dist_new/
 build/
 build_new/
+.venv-build/
+releases/
+payload.zip.tmp
 __pycache__/
 *.pyc
+/preview.html
 
 # ---- 内核与客户端包：不分发，需自备 ----
 # payload/ 里是第三方内核 DLL 与 Steam 客户端包，体积大且不适合公开分发

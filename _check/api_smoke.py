@@ -4,20 +4,33 @@
 用法：python _check/api_smoke.py
 """
 import json
+import base64
 import os
 import sys
+import tempfile
 import threading
 import time
 import urllib.error
 import urllib.request
+from unittest.mock import patch
 
-ROOT = r"C:\Project\steam_unlock"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SANDBOX = tempfile.TemporaryDirectory(prefix="su-api-smoke-")
 sys.path.insert(0, ROOT)
-os.environ["SM_STEAM_DIR"] = os.path.join(ROOT, "_check", "fakesteam")
-os.environ["USERPROFILE"] = os.path.join(ROOT, "_check", "home")
+FAKE_STEAM = os.path.join(SANDBOX.name, "fakesteam")
+os.makedirs(os.path.join(FAKE_STEAM, "config", "stplug-in"))
+for appid in ("100029", "100028"):
+    with open(os.path.join(FAKE_STEAM, "config", "stplug-in", appid + ".lua"), "w", encoding="utf-8") as fixture:
+        fixture.write('addappid(' + appid + ')\n')
+os.environ["SM_STEAM_DIR"] = FAKE_STEAM
+os.environ["USERPROFILE"] = os.path.join(SANDBOX.name, "home")
+os.environ["SM_STATE_DIR"] = SANDBOX.name
 os.environ["SU_PORT"] = "8807"
 
 import agent  # noqa: E402
+
+# 接口契约测试只用本地夹具，不请求外部服务。
+agent.engine.http_get = lambda *args, **kwargs: (503, b"offline contract test")
 
 BASE = "http://127.0.0.1:%d" % agent.PORT
 RESULTS = []
@@ -48,8 +61,10 @@ def call(method, path, body=None, origin=None, raw=False):
 
 
 def main():
+    agent.CONFIG_FILE = os.path.join(SANDBOX.name, "config.json")
     agent.apply_saved_steam_dir()
     agent.engine.configure_paths(agent.engine.STEAM_DIR)
+    agent.BASE_DIR = SANDBOX.name
     srv = agent.ThreadingHTTPServer((agent.HOST, agent.PORT), agent.Handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
@@ -62,6 +77,8 @@ def main():
     check("静态 JS", code == 200 and b"function init" in body, code)
     code, body = call("GET", "/webui/icons.js", raw=True)
     check("静态图标", code == 200 and b"ICON_PATHS" in body, code)
+    code, body = call("GET", "/webui/workspace.js", raw=True)
+    check("配置工作台资源", code == 200 and b"initWorkspace" in body, code)
 
     code, _ = call("GET", "/webui/../agent.py", raw=True)
     check("挡住目录穿越", code == 404, code)
@@ -78,8 +95,49 @@ def main():
     check("health", code == 200 and "kernel" in body and "client" in body, code)
     client = body.get("client") or {}
     tgt = client.get("target") or {}
-    check("health 带客户端清单", len(tgt.get("packages") or []) == 19,
+    has_payload = os.path.isfile(os.path.join(agent.PAYLOAD, "steam_client_win64_2026_05.manifest"))
+    check("health 客户端资源状态", bool(tgt.get("packages")) == has_payload,
           len(tgt.get("packages") or []))
+    code, body = call("GET", "/api/diagnose")
+    check("环境诊断接口", code == 200 and len(body.get("checks", [])) == 6, code)
+    with tempfile.TemporaryDirectory(prefix="su-package-api-") as package_root, \
+            patch.object(agent.engine, "LUA_DIR_OST", os.path.join(package_root, "lua")), \
+            patch.object(agent.engine, "STPLUGIN_DIR", os.path.join(package_root, "stplug-in")), \
+            patch.object(agent.engine, "DEFAULT_DIR", os.path.join(package_root, "cache")), \
+            patch.object(agent, "BASE_DIR", package_root):
+        data = base64.b64encode(b'addappid(42)\n').decode()
+        code, body = call("POST", "/api/package/preview", {"data": data, "filename": "Community.lua"})
+        check("Lua 预检自动识别", code == 200 and body["games"][0]["appid"] == "42", code)
+        token = body.get("token")
+        with patch.object(agent, "configuration_busy", return_value=True):
+            code, _ = call("POST", "/api/package/apply", {"token": token})
+            check("准备期间拒绝导入", code == 409, code)
+        code, body = call("POST", "/api/package/apply", {"token": token, "replace": False})
+        check("确认导入落盘并备份", code == 200 and body.get("undo") and os.path.isfile(os.path.join(package_root, "lua", "42.lua")), code)
+        undo = body.get("undo")
+        code, body = call("POST", "/api/package/export", {"appids": ["42"]})
+        check("导出配置 ZIP", code == 200 and base64.b64decode(body.get("data", "")).startswith(b"PK"), code)
+        code, body = call("POST", "/api/package/undo", {"undo": undo})
+        check("撤销移除新建配置", code == 200 and body.get("ok") and not os.path.exists(os.path.join(package_root, "lua", "42.lua")), code)
+        code, _ = call("POST", "/api/package/preview", {"data": data, "filename": "game.lua", "appid": "99"})
+        check("导入错误游戏被拒绝", code == 400, code)
+        with patch.object(agent.community_sources, "preview", side_effect=ValueError("社区暂不可用")):
+            code, body = call("POST", "/api/package/community", {"candidate": "test-candidate"})
+            check("社区不可用返回可读错误", code == 400 and "社区" in body.get("error", ""), code)
+
+    code, body = call("GET", "/api/community/sources")
+    check("候选来源含 Fluent 两库", code == 200 and len(body.get("sources", [])) == 3, code)
+    code, body = call("POST", "/api/community/sources", {"repos": ["Example/Community"]})
+    check("自定义候选来源保存", code == 200 and body.get("ok"), code)
+    code, body = call("GET", "/api/community/sources")
+    check("自定义来源持久读取", code == 200 and body["sources"][-1]["repo"] == "Example/Community", code)
+    code, body = call("POST", "/api/community/sources", {"repos": ["https://evil.example/test"]})
+    check("候选来源仅允许仓库名", code == 400, code)
+    with patch.object(agent.community_sources, "probe", return_value={"repo":"Example/Community", "status":"absent", "detail":"未找到该游戏分支"}):
+        code, body = call("POST", "/api/community/search", {"appid":"42"})
+        check("多候选查询路由", code == 200 and body.get("found") == 0 and len(body.get("results", [])) == 4, code)
+    code, body = call("POST", "/api/package/community", {"candidate":"expired"})
+    check("失效候选不能下载", code == 400 and "过期" in body.get("error", ""), code)
 
     code, rows = call("GET", "/api/list")
     check("list", code == 200 and isinstance(rows, list) and rows, len(rows))
@@ -96,6 +154,15 @@ def main():
 
     code, body = call("GET", "/api/inspect?appid=100029")
     check("inspect", code == 200 and isinstance(body, dict), code)
+    code, body = call("GET", "/api/search?q=")
+    check("游戏搜索缺参数", code == 400 and bool(body.get("error")), code)
+    real_search = agent.search_games
+    try:
+        agent.search_games = lambda query: [{"appid": "413150", "name": "Stardew Valley", "cover": ""}]
+        code, body = call("GET", "/api/search?q=stardew")
+        check("游戏搜索接口", code == 200 and body["results"][0]["appid"] == "413150", code)
+    finally:
+        agent.search_games = real_search
     code, body = call("GET", "/api/job?id=nope")
     check("job 不存在 404", code == 404, code)
 

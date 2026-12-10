@@ -1,6 +1,10 @@
 // 统一的线性图标集：24×24 网格、1.75 描边、圆头圆角。
 // 全部用 currentColor，颜色跟着所在文字走，不需要额外着色。
 const ICON_PATHS = {
+  arrowRight: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  moon: '<path d="M20.8 13A9 9 0 0 1 11 3.2 9 9 0 1 0 20.8 13Z"/>',
+  settings: '<path d="m9 3-.6 2.4-2 .9L4 5.8 2 9l1.8 1.6v2.8L2 15l2 3.2 2.4-.5 2 .9L9 21h6l.6-2.4 2-.9 2.4.5 2-3.2-1.8-1.6v-2.8L22 9l-2-3.2-2.4.5-2-.9L15 3Z"/><circle cx="12" cy="12" r="3"/>',
   plus: '<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   cpu: '<rect x="4" y="4" width="16" height="16" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/>'
      + '<path d="M9 1.5V4M15 1.5V4M9 20v2.5M15 20v2.5M20 9h2.5M20 14h2.5M1.5 9H4M1.5 14H4"/>',

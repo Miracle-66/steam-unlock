@@ -1,0 +1,15 @@
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const root = path.resolve(__dirname, '..');
+const read = (file) => fs.readFileSync(path.join(root, 'webui', file), 'utf8');
+const script = (file) => '<script>\n' + read(file).replace(/<\/script/gi, '<\\/script') + '\n</script>';
+let html = read('index.html');
+html = html.replace('<link rel="stylesheet" href="/webui/app.css">', () => '<style>\n' + read('app.css') + '\n</style>');
+html = html.replace('<script src="/webui/icons.js"></script>', () => script('preview-packages.js') + '\n' + script('preview.js') + '\n' + script('icons.js'));
+html = html.replace('<script src="/webui/app.js"></script>', () => script('app.js'));
+html = html.replace('<script src="/webui/workspace.js"></script>', () => script('workspace.js'));
+html = html.replace('<title>Steam Unlock</title>', '<title>Steam Unlock · 交互预览</title>');
+html = html.replace('<meta name="viewport"', '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data:; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">\n<meta name="viewport"');
+fs.writeFileSync(path.join(root, 'preview.html'), html, 'utf8');
+console.log('Generated preview.html — open it directly in your browser.');

@@ -3,7 +3,7 @@ r"""
 Steam Unlock 本地服务
 =====================
 
-给「浏览器扩展 / 书签小工具 / 自带网页面板」提供落盘后端。职责三件事：
+给「浏览器扩展 / 自带网页面板」提供落盘后端。职责三件事：
 
   1. 自动探测 Steam 安装目录（环境变量 -> 注册表 -> 常见路径 -> scoop glob）
   2. 一键安装内核：把 payload/ 里的 OpenSteamTool.dll / xinput1_4.dll
@@ -36,7 +36,7 @@ import time
 import uuid
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, urlencode
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -45,6 +45,8 @@ import steam_manifest_cli as engine  # noqa: E402
 import steam_client  # noqa: E402
 import workshop_watch  # noqa: E402
 import trainer_manager  # noqa: E402
+import library_packages  # noqa: E402
+import community_sources  # noqa: E402
 
 PORT = int(os.environ.get("SU_PORT", "8737"))
 HOST = "127.0.0.1"
@@ -312,22 +314,30 @@ def inspect(appid):
     out = {"appid": appid, "lua": bool(lua_path),
            "lua_path": lua_path or os.path.join(engine.LUA_DIR_OST, "%s.lua" % appid),
            "depots": 0, "manifests": 0, "acf": None, "installed": False,
-           "name": "", "buildid": "", "mtime": 0.0}
+           "name": "", "buildid": "", "mtime": 0.0,
+           "attention": False, "status_note": "尚未验证"}
+    out["mode"] = "unavailable"
     if lua_path:
         try:
             out["mtime"] = os.path.getmtime(lua_path)
-            txt = open(lua_path, encoding="utf-8").read()
-            deps = re.findall(r'^addappid\((\d+),\s*1,\s*"[0-9a-fA-F]{64}"\)', txt, re.M)
+            with open(lua_path, encoding="utf-8") as source:
+                txt = source.read()
+            deps = set(re.findall(r'^[ \t]*addappid\(\s*(\d+)\s*,\s*\d+\s*,\s*"[0-9a-fA-F]{64}"\s*\)', library_packages.parsing_text(txt), re.M))
             out["depots"] = len(deps)
+            gids = library_packages.refs(txt)
+            out["mode"] = library_packages.mode(txt)
             out["manifests"] = sum(
-                1 for d in deps
-                if glob.glob(os.path.join(engine.DEFAULT_DIR, "%s_*.manifest" % d)))
+                1 for d in gids if os.path.isfile(
+                    os.path.join(engine.DEFAULT_DIR, "%s_%s.manifest" % (d, gids[d]))))
+            out["status_note"] = "配置已保存；缓存数量不代表安装可用性"
         except Exception:
-            pass
+            out["attention"] = True
+            out["status_note"] = "本地配置无法读取，请检查后重试"
     acf = os.path.join(engine.STEAM_DIR, "steamapps", "appmanifest_%s.acf" % appid)
     if os.path.exists(acf):
         try:
-            t = open(acf, encoding="utf-8", errors="replace").read()
+            with open(acf, encoding="utf-8", errors="replace") as source:
+                t = source.read()
             sf = re.search(r'"StateFlags"\s+"(\d+)"', t)
             sz = re.search(r'"SizeOnDisk"\s+"(\d+)"', t)
             nm = re.search(r'"name"\s+"([^"]*)"', t)
@@ -340,6 +350,17 @@ def inspect(appid):
             out["buildid"] = bi.group(1) if bi else ""
         except Exception:
             pass
+    if out["installed"] and not out["attention"]:
+        out["status_note"] = "Steam 已安装；清单缓存可能由 Steam 自动清理"
+    with JOBS_LOCK:
+        recent = [j for j in JOBS.values() if str(j.get("appid")) == appid
+                  and j.get("state") in ("done", "partial", "error")
+                  and j.get("kind", "unlock") == "unlock"]
+        last = max(recent, key=lambda j: j.get("finished") or j.get("started", 0),
+                   default=None)
+    if last and last["state"] != "done" and (last.get("finished") or last.get("started", 0)) >= out["mtime"]:
+        out["attention"] = True
+        out["status_note"] = "最近处理未完成，请重试并查看任务结果"
     return out
 
 
@@ -387,7 +408,8 @@ def run_job(jid, apikey, appid):
             if not ok:
                 raise RuntimeError("API Key 无效或已过期（%s）。请到面板更新 Key。" % msg)
             print("开始处理 appid=%s" % appid)
-            engine.process_appid(apikey, appid, engine.DEFAULT_DIR, lua=True)
+            with library_packages.LOCK:
+                engine.process_appid(apikey, appid, engine.DEFAULT_DIR, lua=True)
         log = [ln.rstrip() for ln in buf.getvalue().splitlines() if ln.strip()]
         _remember_name(appid, log)
         m = None
@@ -397,12 +419,18 @@ def run_job(jid, apikey, appid):
                 m = mm
         total = int(m.group(2)) if m else 0
         done = int(m.group(1)) if m else 0
-        if total and done == 0:
+        if not total or done == 0:
             raise RuntimeError("清单一个都没下到，通常是 Key 失效或该游戏无公开清单。")
         info = inspect(appid)
+        if not info["lua"]:
+            raise RuntimeError("清单已下载，但本地配置未生成，请查看日志后重试。")
+        partial = done < total or any("查不到密钥" in ln for ln in log)
         job["summary"] = {"ok": done, "total": total, "inspect": info,
+                          "retry_target": appid,
+                          "message": ("部分内容未就绪，请查看日志并重试。" if partial
+                                      else "准备完成，等待 Steam 刷新。"),
                           "elapsed": round(time.time() - job["started"], 1)}
-        job["state"] = "done"
+        job["state"] = "partial" if partial else "done"
     except Exception as e:
         log = [ln.rstrip() for ln in buf.getvalue().splitlines() if ln.strip()]
         job["log"] = log
@@ -480,6 +508,30 @@ def submit_unlock(target, apikey=None):
         return {"error": "还没有设置 API Key，请先在上方保存"}, 200
     jid = new_job(appid, key)
     return {"job": jid, "appid": appid}, 200
+
+
+def package_directories():
+    return list(dict.fromkeys((engine.LUA_DIR_OST, engine.STPLUGIN_DIR)))
+
+
+def configuration_busy():
+    with JOBS_LOCK:
+        return any(job.get("state") == "running" and job.get("kind", "unlock") == "unlock" for job in JOBS.values())
+
+
+def diagnose_environment():
+    h = health_snapshot()
+    kernel = h.get("kernel") or {}
+    key = h.get("key") or {}
+    checks = [
+        {"name": "Steam 目录", "status": "ok" if h.get("steam_ok") else "error", "detail": h.get("steam_dir") or "未检测到", "next": "在设置中指定包含 steam.exe 的目录", "page": "settings"},
+        {"name": "安装资源", "status": "warn" if any(f.get("payload_missing") for f in kernel.get("files", [])) else "ok", "detail": "缺少 payload；配置包管理仍可使用" if any(f.get("payload_missing") for f in kernel.get("files", [])) else "payload 可用", "next": "补充 payload 后可安装或修复内核", "page": "settings"},
+        {"name": "内核状态", "status": "ok" if kernel.get("ready") else "warn", "detail": "内核已就绪" if kernel.get("ready") else "内核尚未就绪", "next": "查看内核文件状态", "page": "settings"},
+        {"name": "API Key", "status": "ok" if key.get("valid") else "warn", "detail": "Key 有效" if key.get("valid") else "常规清单下载需要有效 Key；社区获取和配置导入不需要 Key", "next": "常规下载可到设置保存 Key，也可在配置包页从社区获取", "page": "settings"},
+        {"name": "写入权限", "status": "ok" if h.get("admin") else "warn", "detail": "管理员权限" if h.get("admin") else "普通用户；受保护的 Steam 目录可能无法写入", "next": "遇到权限错误时，以管理员身份运行", "page": "settings"},
+        {"name": "Steam 进程", "status": "warn" if h.get("steam_running") else "ok", "detail": "Steam 正在运行；安装内核前需要退出" if h.get("steam_running") else "Steam 未运行", "next": "完成配置操作后重启 Steam", "page": "settings"},
+    ]
+    return {"checked_at": time.time(), "checks": checks, "issues": sum(c["status"] != "ok" for c in checks)}
 
 
 def list_added():
@@ -629,6 +681,37 @@ def fetch_meta(appids, limit=12):
         except Exception:
             pass
     return out
+
+
+def search_games(query):
+    """名称通过 Steam 商店搜索；链接与 ID 先解析再补元数据。"""
+    query = str(query or "").strip()
+    if not query or len(query) > 200:
+        raise ValueError("请输入不超过 200 字的游戏名称、Steam 链接或 App ID。")
+    appid = engine.extract_appid(query)
+    if appid:
+        meta = meta_rows([appid]).get(appid) or {}
+        return [{"appid": appid, "name": meta.get("name") or "App ID " + appid,
+                 "cover": meta.get("cover") or ""}]
+    if "://" in query:
+        raise ValueError("没有识别到游戏编号，请使用 Steam 游戏商店链接或名称。")
+    status, body = engine.http_get(
+        "https://store.steampowered.com/api/storesearch/?" + urlencode(
+            {"term": query, "l": "schinese", "cc": "CN"}),
+        timeout=12, retries=1, quiet=True)
+    if status != 200:
+        raise RuntimeError("Steam 搜索暂时不可用（HTTP %s），可以改用商店链接或 App ID。" % status)
+    data = json.loads(body.decode("utf-8"))
+    rows, seen = [], set()
+    for item in data.get("items", [])[:20]:
+        appid = str(item.get("id") or "")
+        if not appid.isdigit() or appid in seen:
+            continue
+        seen.add(appid)
+        cover = str(item.get("tiny_image") or "")
+        rows.append({"appid": appid, "name": str(item.get("name") or "App ID " + appid),
+                     "cover": cover if cover.startswith("https://") else ""})
+    return rows
 
 
 def remove_game(appid):
@@ -904,6 +987,8 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0:
                 return {}
+            if n > 12 * 1024 * 1024:
+                return {"_oversized": True}
             return json.loads(self.rfile.read(n).decode("utf-8"))
         except Exception:
             return {}
@@ -943,6 +1028,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(inspect((q.get("appid") or [""])[0]))
         if p == "/api/list":
             return self._json(list_rows())
+        if p == "/api/diagnose":
+            return self._json(diagnose_environment())
+        if p == "/api/community/sources":
+            try:
+                return self._json({"sources":community_sources.sources(load_config().get("community_repos", []))})
+            except ValueError as error:
+                return self._json({"error":str(error)}, 400)
+        if p == "/api/search":
+            try:
+                rows = search_games((q.get("q") or [""])[0])
+            except ValueError as e:
+                return self._json({"error": str(e)}, 400)
+            except Exception as e:
+                return self._json({"error": str(e)}, 502)
+            return self._json({"results": rows})
         if p == "/api/meta":
             ids = [x for x in (q.get("appids") or [""])[0].split(",") if x]
             return self._json(meta_rows(ids))
@@ -991,6 +1091,38 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         p = u.path
         b = self._body()
+        if not isinstance(b, dict) or b.get("_oversized"):
+            return self._json({"error": "请求格式无效或文件超过 8 MB"}, 413)
+
+        if p in ("/api/community/search", "/api/community/sources", "/api/package/preview", "/api/package/community", "/api/package/apply", "/api/package/export", "/api/package/undo"):
+            try:
+                if p in ("/api/package/apply", "/api/package/undo") and configuration_busy():
+                    return self._json({"error": "游戏准备任务正在运行，请完成后再修改配置"}, 409)
+                directories = package_directories()
+                backup = os.path.join(BASE_DIR, "backup", "game-config")
+                if p == "/api/community/search":
+                    data = community_sources.search(b.get("appid", ""), load_config().get("community_repos", []), directories)
+                elif p == "/api/community/sources":
+                    repos = community_sources.validate_custom(b.get("repos"))
+                    cfg = load_config(); cfg["community_repos"] = repos
+                    library_packages.atomic_write(CONFIG_FILE, json.dumps(cfg, ensure_ascii=False, indent=2).encode('utf-8'))
+                    data = {"ok":True, "sources":community_sources.sources(repos)}
+                elif p == "/api/package/preview":
+                    data = library_packages.preview_package(b.get("data"), directories, engine.DEFAULT_DIR, b.get("filename", ""), b.get("appid", ""))
+                elif p == "/api/package/community":
+                    data = community_sources.preview(b.get("candidate"), directories, engine.DEFAULT_DIR)
+                elif p == "/api/package/undo":
+                    data = library_packages.undo_package(b.get("undo"), directories, engine.DEFAULT_DIR, backup)
+                elif p == "/api/package/apply":
+                    data = library_packages.apply_package(b.get("token"), b.get("replace", False), directories, engine.DEFAULT_DIR, backup)
+                else:
+                    names = (engine.load_state() or {}).get("names") or {}
+                    data = library_packages.export_package(b.get("appids"), directories, engine.DEFAULT_DIR, names)
+            except (ValueError, UnicodeError) as error:
+                return self._json({"error": str(error)}, 400)
+            except OSError as error:
+                return self._json({"error": "无法读写配置文件：%s" % error}, 500)
+            return self._json(data)
 
         if p == "/api/install-kernel":
             with INSTALL_LOCK:
