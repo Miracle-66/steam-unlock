@@ -47,3 +47,6 @@ _check/*.txt
 # ---- 根目录 skill 包（含内核 DLL）----
 /steam-unlock-skill.zip
 *.zip
+
+# ---- 测试报告产物 ----
+_check/report_*.json
