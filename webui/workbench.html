@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="zh-CN" class="unified-layout">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'"><title>Steam Unlock · 统一工作台</title><style>
+:root{color-scheme:dark;--frame:#141920;--sidebar:#171e26;--work:#10161d;--well:#1d2631;--over:#232f3e;--selected:#213646;--line:#2c3744;--ink:#f0f4f7;--read:#c1cdd8;--muted:#9caec0;--accent:#83d4ed;--primary:#9adff0;--primary-ink:#0c2531;--green:#91d7ab;--green-bg:#183228;--amber:#f4c285;--amber-bg:#3c2e22;--red:#ffaba9;--red-bg:#41292c;--split:272px;--shadow:0 18px 50px #05090dbb;--font:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light;--frame:#e9edf2;--sidebar:#e9eef4;--work:#f5f7fa;--well:#fff;--over:#dbe5ee;--selected:#d4e9f4;--line:#c6d2de;--ink:#152333;--read:#33495e;--muted:#476073;--accent:#126685;--primary:#196785;--primary-ink:#fff;--green:#1f6543;--green-bg:#dceee4;--amber:#7a491b;--amber-bg:#f8ead8;--red:#9a3938;--red-bg:#fae2e2;--shadow:0 18px 50px #0c223738}
+*,*::before,*::after{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--work);color:var(--ink)}body{font:13px/1.5 var(--font);overflow:hidden}[hidden]{display:none!important}button,input,select,textarea{font:inherit;color:inherit}button{appearance:none;border:0;background:none;padding:0;cursor:pointer}a{color:inherit;text-decoration:none}button:disabled{opacity:.46;cursor:not-allowed}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}input[type=search]{min-width:0}h1,h2,h3,p,dl,dd{margin:0}.svg{width:17px;height:17px;display:block;flex:none}.app{height:100%;height:100dvh;display:flex;flex-direction:column;overflow:hidden}.command-bar{height:56px;flex:none;display:flex;align-items:center;gap:14px;padding:0 13px;border-bottom:1px solid var(--line);background:var(--frame);min-width:0}.brand{display:flex;align-items:center;gap:9px;min-width:0;margin-right:3px;padding-right:15px;border-right:1px solid var(--line);white-space:nowrap;line-height:1.18}.mark{height:32px;width:32px;border-radius:7px;background:#1e3d50;color:#a1e4f4;display:grid;place-items:center;flex:none}.mark .svg{width:21px;height:21px}.brand b{font-size:14px;letter-spacing:.01em}.brand small{display:block;color:var(--muted);font-size:10.5px;margin-top:3px}.global-commands,.tray,.views,.command,.icon-button,.flat{display:flex;align-items:center}.global-commands{gap:4px;min-width:0}.tray{margin-left:auto;gap:4px}.command,.icon-button,.flat{justify-content:center;gap:7px;white-space:nowrap;padding:0 9px;min-height:33px;border-radius:5px;color:var(--read);flex:none}.icon-button{width:33px;padding:0}.command:hover:not(:disabled),.icon-button:hover,.flat:hover:not(:disabled){background:var(--over);color:var(--ink)}.command-add{background:var(--well);border:1px solid var(--line);font-weight:650;color:var(--ink)}.command-add .svg{color:var(--accent)}kbd{color:var(--muted);font:10px/1.35 var(--font);background:var(--well);border:1px solid var(--line);border-radius:3px;padding:1px 4px;white-space:nowrap;font-variant-numeric:tabular-nums}.command kbd{margin-left:4px}
+.workbench{flex:1;min-height:0;min-width:0;display:grid;grid-template-columns:var(--split) 5px minmax(0,1fr);position:relative}.library{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--sidebar)}.library-header{padding:15px 12px 9px}.library-title{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-bottom:11px}.library-title h1{font-size:17px;font-weight:690;white-space:nowrap;letter-spacing:.01em}.library-title h1 span{font-size:11px;color:var(--muted);font-weight:500;margin-left:5px;vertical-align:1px}.views{border:1px solid var(--line);padding:2px;gap:1px;border-radius:5px;flex:none}.views .icon-button{width:26px;min-height:24px;border-radius:3px}.views .svg{width:15px;height:15px}.views button[aria-pressed=true]{background:var(--selected);color:var(--accent)}.library-search,.search-field{display:flex;align-items:center;gap:7px;min-width:0;padding:0 8px;min-height:33px;background:var(--work);border:1px solid var(--line);border-radius:5px;color:var(--muted)}.library-search:focus-within,.search-field:focus-within{border-color:var(--accent)}.library-search input,.search-field input{flex:1;width:100%;background:none;border:0;outline:0;min-width:0}.library-search input::placeholder,.search-field input::placeholder{color:var(--muted)}.filters{display:flex;gap:4px;margin-top:8px}.filter{min-width:0;flex:1;white-space:nowrap;text-align:center;padding:3px 3px;border:1px solid transparent;border-radius:4px;color:var(--muted);font-size:11.5px}.filter span{margin-left:4px;font-size:10px;opacity:.9}.filter:hover{color:var(--ink);background:var(--over)}.filter[aria-pressed=true]{background:var(--selected);color:var(--accent);border-color:var(--line);font-weight:650}.list-heading,.library-footer{display:flex;align-items:center;justify-content:space-between;gap:4px;color:var(--muted);font-size:11px;padding:0 12px;border-block:1px solid var(--line);min-height:32px;flex:none}.list-heading .flat{font-size:11px;padding:0 2px;color:var(--muted);gap:5px;min-height:25px}.list-heading .svg{width:13px;height:13px}.library-footer{min-height:26px;border-bottom:0}.game-list{flex:1;min-height:0;overflow:auto;padding-block:3px;outline-offset:-2px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.list-row{display:grid;grid-template-columns:36px minmax(0,1fr) 14px;gap:8px;align-items:center;width:100%;text-align:left;padding:6px 11px 6px 9px;min-height:47px;border-left:3px solid transparent;color:var(--read);cursor:default}.list-row:hover{background:var(--over)}.list-row[aria-selected=true]{background:var(--selected);border-left-color:var(--accent);color:var(--ink)}.list-row b,.list-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.list-row b{font-size:12.5px;font-weight:620}.list-row small{font-size:10px;color:var(--muted);letter-spacing:.02em}.thumb{display:grid;place-items:center;width:36px;height:28px;overflow:hidden;background:var(--well);border-radius:4px}.thumb svg,.gallery-art svg{width:100%;height:100%;display:block}.list-row .svg{width:14px;height:14px}.mark-ok{color:var(--green)}.mark-warn{color:var(--amber)}.mark-idle{color:var(--muted)}.splitter{position:relative;background:var(--work);border-left:1px solid var(--line);cursor:col-resize;touch-action:none}.splitter:hover,.splitter:focus-visible,.splitter.dragging{background:var(--accent)}
+.main{overflow:auto;min-height:0;min-width:0;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.main:focus{outline:0}.hero{min-height:212px;height:clamp(212px,31vh,304px);position:relative;isolation:isolate;display:flex;align-items:flex-end;overflow:hidden;background:#182639;color:#fff}.hero-art,.hero-shade{position:absolute;inset:0;z-index:-1;pointer-events:none}.hero-art svg{width:100%;height:100%;display:block}.hero-shade{background:linear-gradient(90deg,#121520e8 5%,#131622a6 36%,transparent 74%),linear-gradient(0deg,#11141ed9 1%,transparent 70%)}.hero-copy{padding:0 23px 18px;min-width:0}.hero-copy .genre{color:#d8e5f3;font-size:10px;letter-spacing:.17em;font-weight:700;text-transform:uppercase}.hero-copy h2{font-size:clamp(27px,4.5vw,54px);font-weight:750;line-height:1.07;margin:4px 0 8px;letter-spacing:-.035em;overflow-wrap:anywhere}.hero-copy .subtitle{color:#e0e7ef;font-size:12px;letter-spacing:.012em}.ribbon{display:flex;align-items:center;gap:6px;padding:9px 15px 9px 19px;border-bottom:1px solid var(--line);background:var(--frame);min-width:0;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 10px;min-height:33px;border:1px solid var(--line);border-radius:5px;background:var(--well);font-weight:650;white-space:nowrap}.btn .svg{width:15px;height:15px}.btn:hover:not(:disabled){background:var(--over)}.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}.btn.primary:hover:not(:disabled){filter:brightness(1.12)}.ribbon .placement{margin-left:auto;color:var(--muted);font-size:11px;display:flex;align-items:center;gap:6px;white-space:nowrap}.ribbon .placement .svg{width:15px;height:15px}.status{font-size:11px;padding:2px 6px;white-space:nowrap;border-radius:4px;font-weight:650;display:inline-flex;align-items:center;gap:4px;width:max-content}.status .svg{width:13px;height:13px}.status.ok{background:var(--green-bg);color:var(--green)}.status.warn{background:var(--amber-bg);color:var(--amber)}.status.bad{background:var(--red-bg);color:var(--red)}.status.neutral{background:var(--well);color:var(--read)}.status.active{background:var(--selected);color:var(--accent)}.tabs{display:flex;align-items:center;gap:18px;min-height:40px;padding:0 19px;border-bottom:1px solid var(--line);overflow:auto;scrollbar-width:none}.tabs button{min-height:40px;border-bottom:2px solid transparent;color:var(--muted);white-space:nowrap;padding:0 1px}.tabs button:hover{color:var(--ink)}.tabs button[aria-pressed=true]{border-color:var(--accent);color:var(--ink);font-weight:650}.detail-body{padding:14px 19px 18px}.section-label{font-size:11px;font-weight:650;color:var(--muted);letter-spacing:.045em;margin:0 0 7px}.notice{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;padding:9px 11px;border:1px solid var(--line);border-left:2px solid var(--accent);background:var(--well);color:var(--read);border-radius:4px;margin-bottom:13px}.notice.warning{border-left-color:var(--amber)}.notice b{color:var(--ink);font-size:12px;font-weight:650}.notice p{font-size:11.5px;line-height:1.45;margin-top:1px}.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-block:1px solid var(--line)}.facts div{min-width:0;padding:9px 9px 8px 0}.facts div+div{border-left:1px solid var(--line);padding-left:10px}.facts dt{color:var(--muted);font-size:11px}.facts dd{font-size:13px;font-weight:650;overflow-wrap:anywhere}.detail-foot{font-size:11px;color:var(--muted);margin-top:9px}.table-wrap{overflow:auto}.table{width:100%;border-collapse:collapse;font-size:12px;min-width:310px}.table th,.table td{text-align:left;padding:6px 9px;border-bottom:1px solid var(--line);white-space:nowrap}.table th{font-weight:550;color:var(--muted);background:var(--frame)}.table td{color:var(--read)}.mono{font:11px/1.5 Consolas,ui-monospace,monospace}.empty{padding:14px;color:var(--muted)}
+.gallery{padding:15px 18px 20px}.gallery-head{display:flex;align-items:baseline;gap:9px;margin-bottom:12px}.gallery-head h2{font-size:19px}.gallery-head span{color:var(--muted);font-size:11px}.gallery-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(168px,100%),1fr));gap:10px}.gallery-game{display:block;background:var(--frame);border:1px solid var(--line);text-align:left;border-radius:5px;overflow:hidden;min-width:0}.gallery-game:hover,.gallery-game[aria-current=true]{border-color:var(--accent)}.gallery-art{display:block;aspect-ratio:2.02;background:var(--well)}.gallery-footer{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 7px}.gallery-footer b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.gallery-footer .svg{width:14px;height:14px}
+.dock{height:clamp(132px,25vh,240px);flex:none;min-width:0;display:flex;flex-direction:column;border-top:1px solid var(--accent);background:var(--frame)}.dock-head{display:flex;align-items:center;justify-content:flex-end;gap:5px;border-bottom:1px solid var(--line);padding:0 8px;min-height:38px;flex:none}.dock-tabs,.dock-actions{display:flex;align-items:center;gap:4px}.dock-tabs{margin-right:auto}.dock-tabs .flat{border-bottom:2px solid transparent;border-radius:0;min-height:37px}.dock-tabs [aria-pressed=true]{border-bottom-color:var(--accent);color:var(--ink)}.dock-head .btn{min-height:26px;font-size:11px;padding-inline:6px}.dock-body{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.dock-body td:last-child{text-align:right}.dock-body .row-action{min-height:22px;margin-left:auto;font-size:11px}.dock-body .status{vertical-align:middle}.status-bar{height:29px;display:flex;align-items:center;gap:10px;padding:0 9px;border-top:1px solid var(--line);background:var(--frame);color:var(--muted);flex:none;overflow:hidden;font-size:11px}.environment{display:flex;gap:5px;align-items:center;white-space:nowrap}.environment i{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}.status-message{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dock-toggle{height:24px;min-height:24px;padding-inline:5px;color:var(--read);font-size:11px}.dock-toggle .svg{width:13px;height:13px}.dock-toggle[aria-expanded=true]{color:var(--accent);background:var(--selected)}
+dialog{padding:0;margin:auto;width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);border:1px solid var(--line);border-radius:8px;background:var(--sidebar);color:var(--ink);box-shadow:var(--shadow)}dialog::backdrop{background:#060a11aa}.dialog-head{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 10px 8px 13px;background:var(--frame);border-bottom:1px solid var(--line)}.dialog-head h2{font-size:15px}.dialog-body{display:grid;gap:10px;padding:13px}.dialog-body p{color:var(--muted);font-size:12px}.dialog-form,.dialog-actions,.setting-row{display:flex;gap:6px;align-items:center}.dialog-form .search-field{flex:1}.dialog-results{max-height:235px;overflow:auto;border:1px solid var(--line);border-radius:5px}.dialog-choice{display:flex;align-items:center;gap:8px;text-align:left;width:100%;padding:6px 8px}.dialog-choice small{margin-left:auto;color:var(--muted)}.dialog-choice+.dialog-choice{border-top:1px solid var(--line)}.dialog-choice:hover,.dialog-choice[aria-pressed=true]{background:var(--selected)}.dialog-actions{justify-content:flex-end;flex-wrap:wrap}.setting-row{justify-content:space-between;min-height:32px}.setting-row select{min-height:30px;padding:3px;border:1px solid var(--line);border-radius:4px;background:var(--well)}.context{position:fixed;z-index:4;width:190px;padding:4px;background:var(--sidebar);border:1px solid var(--line);border-radius:6px;box-shadow:var(--shadow)}.context button{display:flex;align-items:center;gap:8px;min-height:30px;text-align:left;width:100%;padding:2px 7px;border-radius:4px}.context button:hover,.context button:focus-visible{background:var(--selected)}.context .svg{width:15px;height:15px;color:var(--accent)}
+@media(max-width:850px){.workbench{grid-template-columns:min(var(--split),34vw) 5px minmax(0,1fr)}.library-search kbd,.filter span{display:none}.ribbon .placement{display:none}.detail-body{padding-inline:12px}.ribbon,.tabs{padding-inline:12px}.hero-copy{padding-left:13px}.command-bar{gap:8px}.command-bar kbd{display:none}}
+@media(max-width:640px){.workbench{grid-template-columns:min(35vw,175px) 1px minmax(0,1fr)}.splitter{visibility:hidden}.library-header{padding-inline:6px}.library-title h1{font-size:14px}.views button{width:22px}.filters{gap:0}.filter{font-size:10px}.list-heading,.library-footer{padding-inline:6px}.library-shortcut{display:none}.list-row{grid-template-columns:25px minmax(0,1fr) 12px;gap:4px;padding-inline:4px}.list-row .thumb{width:25px;height:23px}.list-row b{font-size:11px}.list-row small{font-size:9px}.hide-compact,.brand small{display:none}.brand{padding-right:7px}.command-bar{padding-inline:6px;height:46px}.tray,.global-commands{gap:1px}.command,.icon-button{padding-inline:5px}.icon-button{padding:0}.hero{min-height:144px;height:30vh}.hero-copy h2{font-size:27px}.ribbon{padding:6px;gap:4px}.ribbon .btn{padding:0 5px;min-height:29px;font-size:11px}.tabs{gap:10px;font-size:11px;padding-inline:7px}.detail-body{padding:9px 7px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts div:nth-child(3){border-left:0;padding-left:0}.environment>span{display:none}.gallery{padding:8px}.gallery-grid{grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr))}}
+@media(max-width:430px){.brand b{font-size:12px}.brand{gap:4px}.brand .mark{width:24px;height:24px}.brand .svg{width:16px;height:16px}.library-title{flex-wrap:wrap}.filter,.list-heading button{font-size:9px}.list-heading>span{display:none}.ribbon .btn .svg{display:none}.tabs{gap:7px}.dock-actions .btn{font-size:10px}.dock-tabs .flat{padding:0 3px;font-size:11px}}
+.dialog-body textarea{resize:vertical;width:100%;min-height:72px;background:var(--work);border:1px solid var(--line);border-radius:5px;padding:6px 8px}.dialog-body textarea::placeholder{color:var(--muted)}
+.list-row[data-active=true]{background:var(--selected);border-left-color:var(--accent);color:var(--ink)}.list-row[aria-selected=true]:not([data-active=true]){background:color-mix(in srgb,var(--selected) 60%,var(--sidebar));border-left-color:transparent}.batch-bar{display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap;padding:5px 8px;border-top:1px solid var(--line);min-height:33px;color:var(--accent);font-size:11px}.batch-bar .btn{min-height:25px;font-size:10px;padding-inline:4px}.batch-bar .svg{width:12px;height:12px}#gameTitle:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@media(min-width:641px) and (max-width:850px){.workbench{grid-template-columns:min(var(--split),43vw) 5px minmax(0,1fr)}}
+/* Core workflow: persistent commands and environment, then the selected game's actions. */
+:root{--split:236px}.command-bar{gap:15px}.global-search{display:flex;align-items:center;gap:7px;width:min(100%,575px);min-width:0}.global-search .search-field{flex:1}.status-command{border:1px solid var(--line)}.status-command i,.setup-dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none;background:var(--amber)}.status-command[data-ready=true] i,.setup-dot.ok{background:var(--green)}.setup-dot.bad{background:var(--red)}.setup-strip{display:flex;align-items:center;gap:8px 13px;flex-wrap:wrap;padding:7px 13px;border-bottom:1px solid var(--line);background:var(--frame);min-height:36px;flex:none}.setup-strip[data-ready=false]{background:color-mix(in srgb,var(--amber-bg) 55%,var(--frame))}.setup-title{white-space:nowrap;font-size:12px;font-weight:700}.setup-strip[data-ready=false] .setup-title{color:var(--amber)}.setup-pills{display:flex;align-items:center;gap:3px 12px;flex-wrap:wrap}.setup-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--read);padding:2px 0}.setup-pill:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}.setup-strip>.flat{margin-left:auto;min-height:25px;color:var(--accent);font-size:12px;padding:0 5px}.library-header{padding-bottom:10px;border-bottom:1px solid var(--line)}.library-title{margin-bottom:7px}.game-list{padding-top:3px}.game-hero{height:clamp(104px,17vh,165px);min-height:0}.game-hero .hero-copy{padding-bottom:12px}.game-hero .hero-copy h2{font-size:clamp(23px,3.8vw,40px);margin:2px 0 4px}.game-hero .hero-shade{background:linear-gradient(90deg,#10131eea 5%,#121627a9 44%,transparent 100%),linear-gradient(0deg,#11141eca,transparent 82%)}.game-hero .hero-art{left:24%;opacity:.92}.actions-heading{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-bottom:7px}.actions-heading strong{font-size:13px;color:var(--ink)}.flow{padding:13px 18px;display:grid;gap:7px}.flow-row{display:grid;grid-template-columns:32px minmax(120px,1fr) auto;gap:9px;align-items:center;padding:9px 9px;border:1px solid var(--line);border-radius:6px;background:var(--frame);min-width:0}.flow-row.emphasis{border-left:2px solid var(--amber);padding-left:8px}.flow-icon{display:grid;place-items:center;width:29px;height:29px;background:var(--well);border-radius:5px;color:var(--accent)}.flow-row h3{font-size:13px;margin-bottom:1px}.flow-row p{font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}.flow-actions{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.flow-actions .btn{font-size:11.5px}.library-note{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:0 18px 10px;font-size:11px;color:var(--muted);flex-wrap:wrap}.library-note .flat{padding:0;min-height:25px;color:var(--accent);font-size:11px}.dock-head strong{margin-right:5px}.dock-head p{font-size:11px;color:var(--muted);margin-right:auto}.dock-head{justify-content:flex-start}.dock-body td:last-child{text-align:left}.wizard{display:grid;gap:7px}.env-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:5px}.env-row b{font-size:12px}.env-row p{margin-top:3px}.env-row .btn{min-height:28px;font-size:11px}.env-row .flow-actions{justify-content:flex-end}.env-row .status{margin-left:5px;vertical-align:middle}.dialog .status{font-size:11px}.dialog-body .notice{margin:0}.dialog-body .diff{white-space:pre-wrap;overflow:auto;max-height:150px;line-height:1.6;background:var(--work);padding:8px;margin:0;border:1px solid var(--line);border-radius:4px;color:var(--read)}.dialog-body .diff strong{color:var(--accent)}.dialog-body textarea{font-family:Consolas,monospace}.dialog-body .table{min-width:220px}.dlc-toggle{display:flex;align-items:center;gap:5px}.dlc-toggle input{accent-color:var(--accent)}.next-hint{padding:7px 9px;background:var(--well);border-left:2px solid var(--accent);border-radius:4px}.input-text{width:100%;background:var(--work);border:1px solid var(--line);border-radius:5px;padding:6px}.snapshot-code{font:11px/1.4 Consolas,monospace;color:var(--read)}.flow-legend{font-size:11px;color:var(--muted)}
+@media(max-width:850px){.global-search kbd{display:none}.command-bar{gap:8px}.flow{padding-inline:10px}.library-note{padding-inline:10px}.flow-actions .btn{padding-inline:6px}.flow-row{grid-template-columns:25px minmax(100px,1fr) auto;gap:6px}.flow-icon{width:24px;height:24px}.setup-strip{gap:4px 8px}.setup-pills{gap:3px 8px}}
+@media(max-width:640px){.workbench{grid-template-columns:min(32vw,175px) 1px minmax(0,1fr)}.brand{margin-right:0;padding-right:5px}.brand>div{display:none}.compare-link{display:none}.command-bar{gap:5px}.global-search .search-field .svg{display:none}.global-search .btn,.status-command{font-size:11px;padding-inline:5px;gap:3px}.status-command .svg{display:none}.setup-strip{padding:4px 6px;column-gap:6px}.setup-strip>.flat{padding:0 3px}.setup-pill,.setup-title,.setup-strip>.flat{font-size:10px}.flow-row{grid-template-columns:23px minmax(0,1fr);padding:6px}.flow-actions{grid-column:2;margin-top:1px}.flow-actions .btn{min-height:27px}.flow{padding:7px 6px}.flow-row p{font-size:11px}.hero-copy .subtitle{font-size:10px}.game-hero .hero-copy{padding-left:7px}.library-search{padding-inline:3px}.library-search .svg{width:12px}.library-search input,.global-search input{font-size:11px}}
+/* Product chrome, source links, and docked diagnostic output. */
+.console{height:clamp(158px,29vh,300px);border-top-color:var(--line);background:var(--frame)}.console .dock-head{gap:7px;min-height:34px}.console .dock-head>span:first-child{color:var(--accent)}.console .dock-head .svg{width:15px;height:15px}.console .dock-head strong{margin:0}.console .dock-head .icon-button{margin-left:auto;min-height:28px}.log-count{font-size:11px;color:var(--muted)}.log-toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:5px 8px;border-bottom:1px solid var(--line)}.log-toolbar select{min-height:27px;border:1px solid var(--line);border-radius:4px;background:var(--well);padding:2px 5px;font-size:11px}.log-toolbar .flat{min-height:27px;font-size:11px;padding-inline:6px}.log-search{max-width:235px;min-height:27px;flex:1 0 95px}.log-search input{font-size:11px}.log-search .svg,.log-toolbar .flat .svg{width:13px;height:13px}.follow{display:flex;align-items:center;gap:4px;color:var(--muted);font-size:11px;white-space:nowrap}.follow input{accent-color:var(--accent);margin:0}.log-output{flex:1;background:var(--work);user-select:text}.console .table{font-size:11.5px;min-width:0;table-layout:auto}.console .table th{position:sticky;top:0;background:var(--frame);z-index:1}.console .table td,.console .table th{padding:5px 8px}.console .table th:nth-child(1){width:82px}.console .table th:nth-child(2){width:66px}.console .table th:nth-child(3){width:155px}.console .table td:last-child{white-space:normal;overflow-wrap:anywhere}.console .table td:first-child{font-variant-numeric:tabular-nums;color:var(--muted)}.console .table td:nth-child(3){white-space:normal}.console .table tbody tr:hover{background:var(--well)}.console .table-wrap{overflow:visible}.console .log-running{color:var(--accent);padding:6px 8px;border-bottom:1px solid var(--line);font-size:11px}.console .level{font:11px/1.4 var(--font);font-weight:650}.level.info,.level.ok{color:var(--read)}.level.warn{color:var(--amber)}.level.error{color:var(--red)}.level.active{color:var(--accent)}
+.source-links{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;color:var(--muted);font-size:11px}.source-links>a,.text-link{display:inline-flex;align-items:center;gap:3px;color:var(--accent);font-weight:600;white-space:nowrap}.source-links>a:hover,.text-link:hover{text-decoration:underline;text-underline-offset:3px}.source-links .svg,.text-link .svg{width:12px;height:12px}.flow-row.lua-row>.source-links{grid-column:2/-1;border-top:1px solid var(--line);padding-top:6px}.source-box{border:1px solid var(--line);border-radius:5px;padding:8px}.source-box p{margin-top:5px;font-size:11px}.source-fields{display:grid;grid-template-columns:minmax(90px,1fr) minmax(185px,2fr);gap:5px}.source-fields label{display:block;font-size:11px;color:var(--muted)}.source-fields input{margin-top:3px;font-size:11px}.settings-form{display:grid;gap:9px}.setting-row select{min-width:105px}.settings-label{font-size:12px;color:var(--ink)}.inline-error{color:var(--red)!important}.about-head{display:flex;align-items:center;gap:10px}.about-head .mark{width:43px;height:43px}.about-head h3{font-size:20px;line-height:1.15}.about-head p{margin-top:3px}.about-meta{border-block:1px solid var(--line);padding-block:5px}.about-meta div{display:grid;grid-template-columns:74px minmax(0,1fr);gap:5px;padding:4px 0}.about-meta dt{color:var(--muted)}.about-meta dd{overflow-wrap:anywhere}.shortcut-list{display:flex;gap:6px 12px;flex-wrap:wrap;color:var(--muted);font-size:11px}.file-pick{font:inherit;color:var(--muted);font-size:11px;max-width:100%}.file-pick::file-selector-button{font:inherit;background:var(--well);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 7px;margin-right:7px;cursor:pointer}.dialog-actions .text-link{margin-right:auto}.global-search input:focus-visible,.log-search input:focus-visible{outline:none}
+@media(max-width:640px){.tray .icon-button{width:25px}.tray .icon-button .svg{width:15px;height:15px}.source-fields{grid-template-columns:minmax(65px,1fr) minmax(0,2fr)}.console .table th:nth-child(1){width:61px}.console .table th:nth-child(2){width:43px}.console .table th:nth-child(3){width:89px}.console .table td,.console .table th{padding-inline:4px}.log-toolbar{gap:4px}.log-toolbar .flat{padding-inline:3px}}
+
+/* Horizontal workbench design tokens. Colors are intentionally neutral except the orange accent family. */
+:root{
+  color-scheme:dark;
+  --ui-bg:#171819;--ui-panel:#1d1e20;--ui-raised:#242628;--ui-input:#141516;
+  --ui-hover:#292b2d;--ui-selected:#303234;--ui-pressed:#353739;
+  --ui-border:#303234;--ui-border-strong:#484b4d;--ui-divider:#292b2d;
+  --ui-text:#eff0f1;--ui-muted:#b4b7bb;--ui-subtle:#92969b;--ui-disabled:#74787c;
+  --ui-accent:#ff9b63;--ui-accent-hover:#ffad80;--ui-accent-pressed:#eb8650;--ui-accent-text:#251910;--ui-accent-tint:#362720;
+  --ui-neutral-focus:#d2d6da;
+  --ui-radius:6px;--ui-radius-lg:8px;--ui-border-width:1px;
+  --ui-space-1:4px;--ui-space-2:8px;--ui-space-3:12px;--ui-space-4:16px;--ui-space-5:20px;--ui-space-6:24px;
+  --ui-font:13px;--ui-font-small:11px;--ui-font-label:12px;--ui-font-section:13px;--ui-font-title:24px;
+  --ui-line-body:1.5;--ui-line-title:1.2;--ui-control:30px;--ui-control-small:26px;--ui-icon:16px;
+  --ui-motion:120ms;--ui-font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;
+  --ui-mono:Consolas,"Cascadia Mono",ui-monospace,monospace;
+}
+:root[data-theme=light]{
+  color-scheme:light;
+  --ui-bg:#f3f4f4;--ui-panel:#f9f9f9;--ui-raised:#fff;--ui-input:#fff;
+  --ui-hover:#ebedee;--ui-selected:#e1e4e6;--ui-pressed:#d9dcdf;
+  --ui-border:#d9dcdf;--ui-border-strong:#bfc4c8;--ui-divider:#e1e3e5;
+  --ui-text:#212325;--ui-muted:#51565c;--ui-subtle:#656b71;--ui-disabled:#747a80;
+  --ui-accent:#9c441f;--ui-accent-hover:#873919;--ui-accent-pressed:#763216;--ui-accent-text:#fff;--ui-accent-tint:#f4e2d8;
+  --ui-neutral-focus:#454a50;
+}
+
+/* Neutral shelf workbench. Native dialogs, inputs, selects and buttons; no UI framework runtime. */
+:root.unified-layout{--frame:var(--ui-panel);--sidebar:var(--ui-panel);--work:var(--ui-bg);--well:var(--ui-raised);--over:var(--ui-hover);--selected:var(--ui-selected);--line:var(--ui-border);--ink:var(--ui-text);--read:var(--ui-text);--muted:var(--ui-muted);--accent:var(--ui-neutral-focus);--primary:var(--ui-accent);--primary-ink:var(--ui-accent-text);--green:var(--ui-muted);--green-bg:var(--ui-raised);--amber:var(--ui-accent);--amber-bg:var(--ui-accent-tint);--red:var(--ui-accent);--red-bg:var(--ui-accent-tint);--shadow:none;--font:var(--ui-font-family)}
+.unified-layout body{font:var(--ui-font)/var(--ui-line-body) var(--ui-font-family);background:var(--ui-bg)}.unified-layout .svg{width:var(--ui-icon);height:var(--ui-icon);flex:none}.unified-layout .btn,.unified-layout .icon-button,.unified-layout .command,.unified-layout .flat,.unified-layout .search-field,.unified-layout .library-search,.unified-layout select,.unified-layout .input-text,.unified-layout .notice,.unified-layout .status,.unified-layout kbd,.unified-layout .view-switch,.unified-layout .source-box,.unified-layout .env-row,.unified-layout .dialog-results,.unified-layout textarea,.unified-layout .diff,.unified-layout .next-hint,.unified-layout .file-pick::file-selector-button{border-radius:var(--ui-radius)}.unified-layout dialog{border-radius:var(--ui-radius-lg);box-shadow:none}.unified-layout :is(button,a,input,textarea,select,[tabindex]):focus-visible{outline:1px solid var(--ui-neutral-focus);outline-offset:2px}.unified-layout :is(label.search-field,label.library-search):focus-within{border-color:var(--ui-neutral-focus)}.unified-layout :is(label.search-field,label.library-search) input:focus-visible{outline:none}.unified-layout :is(button,select):disabled{opacity:1;color:var(--ui-disabled);cursor:not-allowed}.unified-layout .btn:disabled{background:var(--ui-raised);border-color:var(--ui-border);color:var(--ui-disabled)}.unified-layout .btn[data-loading=true]{color:var(--ui-muted)}.unified-layout .btn[data-loading=true] .svg{animation:ui-spin .85s linear infinite}@keyframes ui-spin{to{transform:rotate(1turn)}}
+.unified-layout .command-bar{min-height:47px;height:auto;gap:var(--ui-space-3);padding:var(--ui-space-2) var(--ui-space-4);border-color:var(--ui-border);flex-wrap:nowrap}.unified-layout .brand{gap:var(--ui-space-2);padding-right:var(--ui-space-3);margin:0}.unified-layout .brand b{font-size:15px}.unified-layout .brand small{display:none}.unified-layout .mark{width:26px;height:26px;border-radius:var(--ui-radius);color:var(--ui-muted);background:var(--ui-raised)}.unified-layout .mark .svg{width:var(--ui-icon);height:var(--ui-icon)}.unified-layout .global-search{width:min(100%,584px);gap:var(--ui-space-2)}.unified-layout .global-search .search-field{min-height:var(--ui-control);background:var(--ui-input)}.unified-layout .global-search input::placeholder,.unified-layout .library-search input::placeholder,.unified-layout .log-search input::placeholder{color:var(--ui-subtle)}.unified-layout .btn,.unified-layout .command,.unified-layout .icon-button{min-height:var(--ui-control)}.unified-layout .btn{font-size:var(--ui-font-label);padding:0 var(--ui-space-2);border-color:var(--ui-border-strong);font-weight:600;background:var(--ui-raised)}.unified-layout .btn:hover:not(:disabled){background:var(--ui-hover);border-color:var(--ui-neutral-focus)}.unified-layout .btn:active:not(:disabled){background:var(--ui-pressed)}.unified-layout .btn.primary:not(:disabled){background:var(--ui-accent);color:var(--ui-accent-text);border-color:var(--ui-accent)}.unified-layout .btn.primary:hover:not(:disabled){background:var(--ui-accent-hover);border-color:var(--ui-accent-hover);filter:none}.unified-layout .btn.primary:active:not(:disabled){background:var(--ui-accent-pressed);border-color:var(--ui-accent-pressed)}.unified-layout .tray .icon-button{width:var(--ui-control)}.unified-layout .status-command{border-color:var(--ui-border-strong);padding-inline:var(--ui-space-2)}.unified-layout .status-command i,.unified-layout .setup-dot{background:var(--ui-accent)}.unified-layout .status-command[data-ready=true] i,.unified-layout .setup-dot.ok,.unified-layout .environment i{background:var(--ui-subtle)}
+.unified-layout .setup-strip{min-height:31px;gap:var(--ui-space-1) var(--ui-space-3);padding:2px var(--ui-space-4);background:var(--ui-bg);border-color:var(--ui-border)}.unified-layout .setup-strip[data-ready=false]{background:var(--ui-bg)}.unified-layout .setup-title{font-size:var(--ui-font-small)}.unified-layout .setup-strip[data-ready=false] .setup-title{color:var(--ui-accent)}.unified-layout .setup-pill,.unified-layout .setup-strip>.flat{font-size:var(--ui-font-small)}.unified-layout .setup-strip>.flat{color:var(--ui-text)}
+.unified-layout .workbench{display:flex;flex-direction:column}.unified-layout .library{flex:none;background:var(--ui-panel);border-bottom:1px solid var(--ui-border);min-width:0}.unified-layout .library-header{display:flex;align-items:center;gap:var(--ui-space-2);padding:var(--ui-space-2) var(--ui-space-4) 0;border:0}.unified-layout .library-title{display:flex;justify-content:flex-start;margin:0;gap:var(--ui-space-2);white-space:nowrap}.unified-layout .library-title h1{font-size:var(--ui-font-section);letter-spacing:0}.unified-layout .library-total{color:var(--ui-subtle);font-size:var(--ui-font-small);font-variant-numeric:tabular-nums}.unified-layout .library-search{min-height:var(--ui-control-small);width:min(235px,42%);margin-left:auto;background:var(--ui-input)}.unified-layout .library-search input{font-size:var(--ui-font-small)}.shelf-hint{color:var(--ui-subtle);font-size:var(--ui-font-small);white-space:nowrap}.shelf-controls{display:flex;gap:2px}.unified-layout .shelf-controls .icon-button{width:var(--ui-control-small);min-height:var(--ui-control-small)}.unified-layout .game-list{display:grid;grid-auto-flow:column;grid-auto-columns:clamp(132px,15.15vw,174px);justify-content:start;gap:var(--ui-space-1);padding:var(--ui-space-2) var(--ui-space-4);overflow:auto;scroll-snap-type:x proximity;scrollbar-width:thin;min-height:54px;scrollbar-color:var(--ui-border-strong) transparent}.unified-layout .game-list:focus-visible{outline-offset:-2px}.shelf-card{display:grid;grid-template-columns:29px minmax(0,1fr) 16px;align-items:center;gap:var(--ui-space-1);min-width:0;padding:4px 5px;min-height:39px;border:1px solid transparent;border-radius:var(--ui-radius);cursor:pointer;scroll-snap-align:nearest}.shelf-card:hover{background:var(--ui-hover)}.shelf-card[aria-selected=true]{background:var(--ui-selected);border-color:var(--ui-border-strong)}.shelf-thumb{display:block;height:28px;width:28px;overflow:hidden;border-radius:var(--ui-radius);background:var(--ui-raised);filter:grayscale(1);opacity:.82}.shelf-thumb svg{width:100%;height:100%;display:block}.shelf-caption{min-width:0}.shelf-caption b,.shelf-caption small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.shelf-caption b{font-weight:600;font-size:var(--ui-font-label)}.shelf-caption small{color:var(--ui-muted);font-size:var(--ui-font-small)}.shelf-row-status{color:var(--ui-subtle)}.shelf-row-status.attention,.maintenance-badges .attention{color:var(--ui-accent)}.unified-layout .game-list .empty{width:235px;padding:7px 0}
+.unified-layout .main{background:var(--ui-bg);flex:1 1 0;min-height:0;scrollbar-color:var(--ui-border-strong) var(--ui-bg)}.maintenance{margin:0 auto;max-width:1440px;padding:var(--ui-space-4) var(--ui-space-4) 0}.maintenance-head{display:flex;justify-content:space-between;align-items:end;gap:var(--ui-space-2);padding-bottom:var(--ui-space-3);border-bottom:1px solid var(--ui-border)}.maintenance-title{min-width:0}.maintenance-title p{color:var(--ui-subtle);font-size:var(--ui-font-small)}.maintenance-title p span{margin-inline:var(--ui-space-1)}.maintenance-title h2{font-size:var(--ui-font-title);line-height:var(--ui-line-title);font-weight:650;margin-top:2px;overflow-wrap:anywhere}.maintenance-badges{display:flex;align-items:center;justify-content:end;gap:var(--ui-space-2) var(--ui-space-3);flex-wrap:wrap;padding-bottom:2px;color:var(--ui-muted);font-size:var(--ui-font-small)}.maintenance-badges span{display:flex;align-items:center;gap:var(--ui-space-1)}.unified-layout .mono{font:var(--ui-font-small)/var(--ui-line-body) var(--ui-mono)}.maintenance-row{display:grid;grid-template-columns:minmax(115px,.7fr) minmax(180px,2fr) minmax(122px,auto);gap:var(--ui-space-3);align-items:center;min-height:70px;padding:var(--ui-space-2) 0;border-bottom:1px solid var(--ui-divider)}.row-title,.row-actions{display:flex;align-items:center;gap:var(--ui-space-2);min-width:0}.row-title h3{font-size:var(--ui-font-section);font-weight:650}.row-icon{display:grid;place-content:center;color:var(--ui-muted)}.row-info{min-width:0}.row-info p{color:var(--ui-muted);font-size:var(--ui-font-small);margin-top:2px;overflow-wrap:anywhere}.row-actions{justify-content:flex-end;flex-wrap:wrap;gap:var(--ui-space-1)}.workspace-metrics{display:flex;flex-wrap:wrap;gap:var(--ui-space-1) var(--ui-space-4)}.workspace-metrics div{display:flex;gap:var(--ui-space-1);align-items:baseline}.workspace-metrics dt{font-size:var(--ui-font-small);color:var(--ui-subtle)}.workspace-metrics dd{font-size:var(--ui-font-label);font-weight:600;color:var(--ui-text)}.unified-layout .source-links{display:flex;gap:var(--ui-space-1) var(--ui-space-2);flex-wrap:wrap;margin-top:var(--ui-space-1);color:var(--ui-subtle);font-size:var(--ui-font-small)}.unified-layout .source-links a,.unified-layout .text-link{display:inline-flex;align-items:center;gap:var(--ui-space-1);color:var(--ui-muted);text-decoration:underline;text-underline-offset:3px}.unified-layout .source-links a:hover,.unified-layout .text-link:hover{color:var(--ui-text)}.unified-layout .row-info .source-links>span{display:none}.workspace-empty{display:flex;gap:var(--ui-space-3);align-items:center;padding:var(--ui-space-5) var(--ui-space-4);color:var(--ui-muted)}.workspace-empty strong{color:var(--ui-text)}.workspace-empty .btn{margin-left:auto}
+.unified-layout .console{height:clamp(153px,25vh,240px);border-color:var(--ui-border);background:var(--ui-panel)}.unified-layout .dock-head{gap:var(--ui-space-2);min-height:32px}.unified-layout .dock-head .icon-button{margin-left:auto;min-height:var(--ui-control-small)}.unified-layout .log-toolbar{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);align-items:center;padding:var(--ui-space-1) var(--ui-space-2);border-bottom:1px solid var(--ui-border)}.unified-layout .log-toolbar :is(select,.search-field,.flat){min-height:var(--ui-control-small);font-size:var(--ui-font-small)}.unified-layout select{border:1px solid var(--ui-border-strong);color:var(--ui-text);background:var(--ui-raised);padding:3px 6px}.unified-layout .log-search{flex:0 1 220px;background:var(--ui-input)}.unified-layout .log-search input{font-size:var(--ui-font-small)}.unified-layout .follow{display:flex;align-items:center;gap:var(--ui-space-1);font-size:var(--ui-font-small);color:var(--ui-muted);white-space:nowrap}.unified-layout .follow input,.unified-layout input[type=checkbox]{accent-color:var(--ui-neutral-focus)}.unified-layout .log-count{font-size:var(--ui-font-small);color:var(--ui-subtle)}.unified-layout .log-output{flex:1;background:var(--ui-bg);user-select:text}.unified-layout .log-output .table-wrap{overflow:visible}.unified-layout .log-output .table{min-width:0;font-size:var(--ui-font-small)}.unified-layout .log-output th{position:sticky;top:0;z-index:1;background:var(--ui-panel)}.unified-layout .log-output td:last-child{white-space:normal;overflow-wrap:anywhere}.unified-layout .log-output td:first-child{font:var(--ui-font-small)/var(--ui-line-body) var(--ui-mono);color:var(--ui-muted)}.unified-layout .log-output .table td,.unified-layout .log-output .table th{padding:5px 8px}.unified-layout .level.warn,.unified-layout .level.error,.unified-layout .inline-error{color:var(--ui-accent)}.unified-layout .status-bar{height:27px;background:var(--ui-panel);font-size:var(--ui-font-small)}.unified-layout .dialog-body .status.bad{background:var(--ui-accent-tint);color:var(--ui-accent)}
+.unified-layout .source-box{border:1px solid var(--ui-border);padding:var(--ui-space-2)}.unified-layout .source-box p{margin-top:var(--ui-space-1)}.unified-layout .source-fields{display:grid;grid-template-columns:minmax(70px,1fr) minmax(115px,2fr);gap:var(--ui-space-2)}.unified-layout .source-fields label{font-size:var(--ui-font-small)}.unified-layout .settings-form{display:grid;gap:var(--ui-space-2)}.unified-layout .settings-label{font-size:var(--ui-font-label)}.unified-layout .about-head{display:flex;gap:var(--ui-space-2);align-items:center}.unified-layout .about-head h3{font-size:18px}.unified-layout .about-meta{border-block:1px solid var(--ui-border);padding-block:var(--ui-space-1)}.unified-layout .about-meta div{display:grid;grid-template-columns:65px 1fr;padding:3px 0}.unified-layout .shortcut-list{display:flex;flex-wrap:wrap;gap:var(--ui-space-2);color:var(--ui-muted);font-size:var(--ui-font-small)}.unified-layout .file-pick{max-width:100%;color:var(--ui-muted);font-size:var(--ui-font-small)}.unified-layout .file-pick::file-selector-button{background:var(--ui-raised);color:var(--ui-text);border:1px solid var(--ui-border-strong);font:inherit;padding:4px 6px;margin-right:var(--ui-space-2)}
+@media(max-width:760px){.unified-layout .command-bar,.unified-layout .setup-strip,.unified-layout .library-header,.unified-layout .game-list{padding-inline:var(--ui-space-2)}.unified-layout .brand{padding-right:var(--ui-space-1)}.unified-layout .maintenance{padding:var(--ui-space-3) var(--ui-space-2) 0}.maintenance-row{grid-template-columns:minmax(85px,.6fr) minmax(130px,1.5fr) minmax(100px,auto);gap:var(--ui-space-2)}.shelf-hint{display:none}.unified-layout .command-bar{gap:var(--ui-space-1)}}
+@media(max-width:575px){.unified-layout .brand>div{display:none}.unified-layout .command-bar{padding-block:var(--ui-space-1);min-height:38px}.maintenance-title h2{font-size:22px}.maintenance-badges{gap:var(--ui-space-1);max-width:49%}.maintenance-row{min-height:59px;grid-template-columns:90px minmax(0,1fr);padding-block:var(--ui-space-1);gap:var(--ui-space-1) var(--ui-space-2)}.row-actions{grid-column:2;justify-content:start}.unified-layout .row-actions .btn{min-height:var(--ui-control-small)}.unified-layout .row-title h3{font-size:var(--ui-font-label)}.unified-layout .game-list{grid-auto-columns:127px}.unified-layout .console{height:clamp(135px,27vh,205px)}.unified-layout .log-toolbar{gap:var(--ui-space-1)}.unified-layout .log-search{flex-basis:115px}}
+@media(prefers-reduced-motion:reduce){.unified-layout .btn[data-loading=true] .svg{animation:none}}
+@media(prefers-reduced-motion:no-preference){.unified-layout :is(.btn,.icon-button,.command,.flat,.shelf-card){transition:background-color var(--ui-motion),border-color var(--ui-motion),color var(--ui-motion)}}
+/* The shelf is limited to six recent games; the full library owns search and browsing. */
+.unified-layout .library-header .shelf-entry{margin-left:auto;min-height:27px;white-space:nowrap}.unified-layout .library-header .shelf-controls{margin-left:3px}.unified-layout .library-title h1{font-size:13px}.unified-layout .library-title .library-total{font-size:11px}.unified-layout .maintenance{width:min(100%,1090px);padding-inline:18px}.unified-layout .maintenance-row{grid-template-columns:minmax(125px,.65fr) minmax(190px,1.8fr) minmax(140px,auto)}.unified-layout .back-config{min-height:24px;padding:0;margin:0 0 5px;color:var(--ui-muted);font-size:11px}.unified-layout .empty-recent{font-size:11px;color:var(--ui-muted)}
+.full-library{flex:1;min-height:0;min-width:0;background:var(--ui-bg);width:min(100%,1090px);margin:0 auto;padding:10px 18px 0;display:flex;flex-direction:column}.full-library-header{display:flex;justify-content:space-between;align-items:center;gap:5px;flex:none;margin-bottom:6px}.full-library-header>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}.full-library-header h2{font-size:17px}.full-library-note{color:var(--ui-subtle);font-size:11px}.full-library-tools{display:flex;gap:6px;border-bottom:1px solid var(--ui-border);padding-bottom:6px;flex:none}.unified-layout .full-library-tools .library-search{margin:0;width:auto;flex:1;min-width:0}.full-library-items{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--ui-border-strong) transparent}.full-library-item{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(92px,27%) 16px;align-items:center;gap:7px;width:100%;text-align:left;min-height:40px;padding:3px 6px;border:0;border-bottom:1px solid var(--ui-divider);border-radius:0}.full-library-item:hover{background:var(--ui-hover)}.full-library-item[aria-current=true]{background:var(--ui-selected)}.full-library-item:focus-visible{outline-offset:-1px!important}.full-item-name{min-width:0}.full-item-name b,.full-item-name small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.full-item-name b{font-weight:620}.full-item-name small{font-size:11px;color:var(--ui-subtle)}.full-item-icon,.full-item-state{color:var(--ui-muted)}.full-item-state{display:flex;align-items:center;gap:5px;font-size:11px}.full-item-state.attention{color:var(--ui-accent)}.full-library-footer{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:3px 0;border-top:1px solid var(--ui-border);color:var(--ui-muted);font-size:11px;flex:none}.full-library-footer>div{display:flex;align-items:center;gap:6px}.full-library-footer .icon-button{min-height:25px;width:25px}.full-empty{display:grid;justify-items:start;gap:4px;color:var(--ui-muted);padding:12px 6px}.full-empty strong{color:var(--ui-text)}
+@media(max-width:780px){.unified-layout .maintenance-row{grid-template-columns:minmax(88px,.65fr) minmax(125px,1.5fr) minmax(95px,auto)}.full-library,.unified-layout .maintenance{padding-inline:8px}}@media(max-width:575px){.unified-layout .maintenance-row{grid-template-columns:82px minmax(0,1fr)}.unified-layout .maintenance .back-config{margin-bottom:1px}.full-library{padding-top:4px}.full-library-header{margin-bottom:4px}.full-library-note{font-size:10px}.full-library-tools select{max-width:108px;font-size:11px}.full-library-item{gap:4px;padding-inline:3px}}
+.unified-layout .maintenance-title p{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.unified-layout .maintenance-title p span{margin:0 2px}.unified-layout .maintenance .back-config{display:inline-flex;margin:0;min-height:20px;padding-inline:2px}
+
+/* One workspace shell shared by library, add, detail, tools, and settings. */
+.u-app{height:100%;height:100dvh;display:grid;grid-template:45px minmax(0,1fr)/160px minmax(0,1fr);min-width:0;background:var(--ui-bg)}.u-rail{grid-area:1/1/3/2;background:var(--ui-panel);border-right:1px solid var(--ui-border);display:flex;flex-direction:column;padding:0 7px 8px;min-width:0}.u-brand{display:flex;align-items:center;height:45px;gap:7px;padding:0 6px;white-space:nowrap;color:var(--ui-text);font-weight:650}.u-brand>span{color:var(--ui-muted)}.u-nav{display:grid;gap:4px;padding-top:8px}.u-nav button,.u-about{display:flex;align-items:center;gap:8px;min-height:35px;padding:0 7px;border:1px solid transparent;border-radius:var(--ui-radius);text-align:left;color:var(--ui-muted);white-space:nowrap}.u-nav button:hover,.u-about:hover{background:var(--ui-hover);color:var(--ui-text)}.u-nav button[aria-current=page]{background:var(--ui-selected);border-color:var(--ui-border);color:var(--ui-text);font-weight:600}.u-nav button[aria-current=page]>span:first-child{color:var(--ui-accent)}.u-nav small{margin-left:auto;font-size:10px;color:var(--ui-subtle)}.u-about{margin-top:auto}.u-top{grid-area:1/2;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--ui-panel);border-bottom:1px solid var(--ui-border);min-width:0}#uCrumb{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--ui-muted);font-size:12px}.u-quick{display:flex;align-items:center;gap:6px;padding:3px 7px;min-height:29px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-input);color:var(--ui-muted);font-size:11px;white-space:nowrap}.u-quick:hover{border-color:var(--ui-border-strong);color:var(--ui-text)}.u-top .u-log-button{min-height:29px;font-size:11px}.u-stage{grid-area:2/2;min-height:0;min-width:0;display:flex;flex-direction:column}.u-stage .setup-strip{border-bottom:1px solid var(--ui-border);flex:none}.u-stage .main{flex:1;min-height:0}.u-page{width:min(100%,1240px);margin:0 auto;padding:16px 16px 10px}.u-head{margin-bottom:13px}.u-head h1{font-size:24px;line-height:1.2;font-weight:650}.u-head p{font-size:12px;color:var(--ui-muted);margin:3px 0 0}.u-head-row{display:flex;align-items:center;justify-content:space-between;gap:6px}.u-lib-tools{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}.u-lib-tools .search-field{flex:1;min-width:105px;max-width:380px}.u-lib-tools select{height:30px;font-size:11px}.u-view{display:flex;gap:1px;padding:1px;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius);margin-left:auto}.u-view .icon-button{width:27px;min-height:26px}.u-view .icon-button[aria-pressed=true]{background:var(--ui-selected);color:var(--ui-text)}.u-game-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,171px),1fr));gap:8px}.u-game{display:block;text-align:left;min-width:0;width:100%;padding:0;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);overflow:hidden;color:var(--ui-text)}.u-game:hover{background:var(--ui-hover);border-color:var(--ui-border-strong)}.u-game[aria-current=true]{border-color:var(--ui-border-strong);background:var(--ui-selected)}.u-preview-art{display:block;height:78px;overflow:hidden;background:var(--ui-raised)}.u-preview-art svg{width:100%;height:100%;display:block}.u-game-info{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:4px;padding:5px 6px}.u-game-info>span:first-child{min-width:0}.u-game-info b,.u-game-info small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u-game-info b{font-size:12px;font-weight:630}.u-game-info small{font-size:10.5px;color:var(--ui-subtle)}.u-game-state{color:var(--ui-muted);flex:none}.u-game-state.attention{color:var(--ui-accent)}.u-game-state .svg{width:14px;height:14px}.u-game-list.is-list{grid-template-columns:1fr;gap:0}.is-list .u-game{display:flex;align-items:center;gap:7px;padding:4px 5px;border-width:0 0 1px;border-radius:0;background:transparent}.is-list .u-game:hover{background:var(--ui-hover)}.is-list .u-game[aria-current=true]{background:var(--ui-selected)}.is-list .u-preview-art{width:52px;height:30px;flex:none;border-radius:var(--ui-radius)}.is-list .u-game-info{flex:1}.u-library-foot{display:flex;justify-content:space-between;align-items:center;min-height:33px;margin-top:6px;color:var(--ui-muted);font-size:11px}.u-library-foot>div{display:flex;align-items:center;gap:5px}.u-library-foot .icon-button{min-height:26px;width:26px}.u-empty{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:15px 8px;border-block:1px solid var(--ui-border);color:var(--ui-muted);font-size:12px}.u-empty strong{color:var(--ui-text)}.u-empty .btn{margin-left:auto}.u-search-form{display:flex;gap:6px;max-width:740px}.u-search-form .search-field{flex:1;min-width:0;background:var(--ui-input)}.u-home-foot{margin-top:10px;padding-top:7px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--ui-muted);font-size:11px;border-top:1px solid var(--ui-border)}.u-home-foot .flat{min-height:23px;color:var(--ui-text)}.u-result-area{margin-top:12px;max-width:740px}.u-result-line,.u-tool-rows>div{display:flex;align-items:center;min-width:0;gap:8px;padding:7px 4px;border-bottom:1px solid var(--ui-border)}.u-result-line>span,.u-tool-rows>div>div{flex:1;min-width:0}.u-result-line b,.u-result-line small,.u-tool-rows b,.u-tool-rows small{display:block}.u-result-line small,.u-tool-rows small{color:var(--ui-subtle);font-size:11px}.u-tool-rows>div>.svg,.u-tool-rows>div>span:first-child{color:var(--ui-muted)}.u-env-note,.u-compare-banner{display:flex;align-items:center;gap:7px;padding:7px;border:1px solid var(--ui-border);background:var(--ui-panel);border-radius:var(--ui-radius);color:var(--ui-muted);font-size:12px;margin:6px 0}.u-env-note .btn{margin-left:auto}.u-note-warn{border-left:2px solid var(--ui-accent)}.u-back{padding:0 4px!important;height:25px;min-height:25px;color:var(--ui-muted);margin-bottom:6px}.u-detail-head{display:flex;align-items:center;gap:10px;padding:3px 0 10px;border-bottom:1px solid var(--ui-border)}.u-detail-cover{overflow:hidden;flex:0 0 118px;height:55px;border-radius:var(--ui-radius);background:var(--ui-raised)}.u-detail-cover svg{width:100%;height:100%;display:block}.u-detail-head h2{font-size:24px;font-weight:650;line-height:1.2}.u-detail-meta{display:flex;gap:4px 8px;flex-wrap:wrap;color:var(--ui-muted);font-size:11px;margin-top:4px}.u-detail-meta .attention{color:var(--ui-accent)}.u-page .maintenance-row{grid-template-columns:minmax(90px,1fr) minmax(120px,2fr) auto;min-height:62px;padding:6px 0}.u-page .maintenance-rows .row-actions{margin-left:0}.u-stage .dock{height:clamp(145px,25vh,230px)}.u-stage .dock .table{min-width:0}.u-stage .dock .log-search{flex:0 1 190px}.u-stage .status-bar{height:26px}.u-stage .dock-head strong{white-space:nowrap}.u-stage .log-toolbar .flat{white-space:nowrap}.u-busy .svg{animation:ui-spin .9s linear infinite}.u-dialog-warn{color:var(--ui-accent)}
+@media(max-width:790px){.u-app{grid-template-columns:122px minmax(0,1fr)}.u-rail{padding-inline:4px}.u-brand{font-size:11px;padding-inline:3px}.u-page{padding-inline:9px}.u-game-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,137px),1fr))}.u-page .maintenance-row{gap:5px}}
+@media(max-width:620px){.u-app{grid-template-columns:41px minmax(0,1fr)}.u-nav button,.u-about{justify-content:center;padding:0}.u-nav-text,.u-nav small,.u-brand b:not(:first-child){display:none}.u-brand{justify-content:center}.u-top{padding-inline:6px}.u-top .u-quick kbd{display:none}.u-page .maintenance-row{grid-template-columns:75px minmax(0,1fr);gap:2px 4px}.u-page .row-actions{grid-column:2;justify-content:start}.u-stage .setup-strip{gap:2px 5px}.u-head{margin-bottom:7px}.u-stage .dock .log-search{flex-basis:115px}.u-lib-tools .u-view{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.u-busy .svg{animation:none}}
+.u-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ui-subtle);font-size:11px;background:var(--ui-raised)}.u-placeholder .svg{width:17px;height:17px}.is-list .u-placeholder>span{display:none}.u-detail-head h2:focus,.u-head h1:focus{outline:none}.unified-layout .u-head h1,.unified-layout .u-detail-head h2{font-size:var(--ui-font-title)}.unified-layout .u-page .maintenance-row{grid-template-columns:minmax(115px,.72fr) minmax(140px,2fr) minmax(145px,auto)}
+@media(max-width:620px){.unified-layout .u-page .maintenance-row{grid-template-columns:76px minmax(0,1fr)}}
+/* The modal is a single surface, including the selected game's shared controls. */
+.unified-layout #dialog[data-kind=detail]{width:min(780px,calc(100% - 30px))}.unified-layout #dialog[data-kind=add-games]{width:min(560px,calc(100% - 24px))}.unified-layout #dialog .maintenance{padding:0}.unified-layout #dialog .maintenance-row{grid-template-columns:minmax(108px,.7fr) minmax(125px,1.75fr) auto;min-height:57px;gap:6px}.unified-layout #dialog .u-detail-head{padding-top:0}.unified-layout .u-sub-back{width:max-content;height:23px;min-height:23px;padding-inline:3px;color:var(--ui-muted);font-size:11px}.unified-layout #globalSearch{max-width:none}.u-source-caption{font-size:11px;color:var(--ui-muted);margin:4px 0}.u-candidates{max-height:min(255px,30vh);overflow:auto;border:1px solid var(--ui-border);border-radius:var(--ui-radius)}.u-candidate{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 8px;width:100%;min-height:39px;border-bottom:1px solid var(--ui-divider)}.u-candidate:last-child{border-bottom:0}.u-candidate:hover{background:var(--ui-hover)}.u-candidate[aria-pressed=true]{background:var(--ui-selected);box-shadow:inset 2px 0 var(--ui-accent)}.u-candidate b,.u-candidate small{display:block}.u-candidate small{font-size:11px;color:var(--ui-muted)}.u-candidate svg{color:var(--ui-muted)}.u-candidate[aria-pressed=true] svg{color:var(--ui-accent)}.u-candidate:focus-visible{outline-offset:-2px!important}.unified-layout #uMore{color:var(--ui-muted);min-height:24px}.unified-layout .u-library-foot{border-top:1px solid var(--ui-divider);margin-top:8px}.unified-layout #dialogBody{min-height:0;overflow:auto}.unified-layout #dialog[open]{display:flex;flex-direction:column}.unified-layout #dialog .dialog-head{flex:none}.unified-layout .u-dialog-footer{padding-top:6px;border-top:1px solid var(--ui-border)}
+@media(max-width:620px){.unified-layout #dialog[data-kind=detail]{width:calc(100% - 20px)}.unified-layout #dialog .maintenance-row{grid-template-columns:80px minmax(0,1fr)}.unified-layout #dialog .row-actions{grid-column:2;justify-content:start}.unified-layout #dialog .u-detail-cover{flex-basis:88px;height:43px}}
+/* App chrome responds to context without moving content on hover. */
+.u-app{--u-rail-wide:160px;--u-rail-narrow:43px;grid-template-columns:var(--u-rail-wide) minmax(0,1fr);isolation:isolate}.u-app[data-compact-rail=true]{grid-template-columns:var(--u-rail-narrow) minmax(0,1fr)}.u-rail{position:relative;padding:0;border:0;z-index:3}.u-rail-surface{position:absolute;inset:0 auto 0 0;width:var(--u-rail-wide);display:flex;flex-direction:column;gap:0;overflow:hidden;padding:0 6px 5px;background:var(--ui-panel);border-right:1px solid var(--ui-border)}.u-app[data-compact-rail=true] .u-rail-surface{width:var(--u-rail-narrow);padding-inline:5px}.u-app[data-compact-rail=true] .u-rail-surface:is(:hover,:focus-within){width:var(--u-rail-wide);border-right-color:var(--ui-border-strong);box-shadow:5px 0 18px #0004}.u-rail-surface .u-brand,.u-rail-surface :is(.u-nav button,.u-about,.u-pin){justify-content:flex-start;flex:none;gap:8px;padding-inline:7px}.u-rail-surface .u-brand>b,.u-rail-surface .u-nav-text,.u-rail-surface .u-nav small{display:block;white-space:nowrap}.u-rail-surface [data-icon]{width:16px;flex:none}.u-rail-surface .u-brand{padding-left:7px}.u-rail-surface .u-nav-text{white-space:nowrap}.u-app[data-compact-rail=true] .u-rail-surface:not(:hover):not(:focus-within) :is(.u-nav-text,.u-brand>b,.u-nav small){opacity:0;visibility:hidden}.u-rail-surface .u-about{margin-top:auto}.u-pin{display:flex;align-items:center;text-align:left;min-height:32px;margin-top:3px;color:var(--ui-muted);border-radius:var(--ui-radius)}.u-pin:hover,.u-pin[aria-pressed=true]{background:var(--ui-hover);color:var(--ui-text)}.u-rail-surface .u-nav button:active,.u-pin:active{background:var(--ui-pressed)}
+.unified-layout .u-stage .dock{height:var(--u-dock-height,clamp(138px,24vh,235px));flex:none}.u-dock-grip{height:7px;flex:none;cursor:ns-resize;touch-action:none;border-top:1px solid var(--ui-border);display:flex;align-items:center;justify-content:center;background:var(--ui-panel)}.u-dock-grip:before{content:"";width:30px;border-top:2px solid var(--ui-border-strong);border-radius:3px}.u-dock-grip:is(:hover,[data-dragging=true]){background:var(--ui-hover)}.u-dock-grip:is(:hover,:focus-visible,[data-dragging=true]):before{border-color:var(--ui-muted)}.u-dock-grip:focus-visible{outline-offset:-2px!important}.u-app[data-resizing=true]{cursor:ns-resize;user-select:none}.u-app[data-resizing=true] *{cursor:ns-resize!important}.unified-layout .u-game[data-drop-target=true]{outline:1px solid var(--ui-accent);outline-offset:-1px;border-color:var(--ui-accent);background:var(--ui-selected)}.unified-layout .u-game[data-drop-target=true] .u-game-info small{color:var(--ui-accent)}.u-log-button[data-running=true] .svg{color:var(--ui-accent)}.u-log-button .u-live-dot{width:6px;height:6px;background:var(--ui-accent);border-radius:50%}.unified-layout #uTheme{min-width:96px}.unified-layout #dialog::backdrop{background:#08090c8c}
+@media(max-width:790px){.u-app{--u-rail-wide:132px}}
+@media(max-width:620px){.u-app{--u-rail-wide:132px;--u-rail-narrow:41px;grid-template-columns:var(--u-rail-narrow) minmax(0,1fr)}.u-rail-surface{width:var(--u-rail-narrow);padding-inline:4px}.u-rail-surface:is(:hover,:focus-within){width:var(--u-rail-wide);border-color:var(--ui-border-strong)}.u-rail-surface:not(:hover):not(:focus-within) :is(.u-nav-text,.u-brand>b,.u-nav small){opacity:0;visibility:hidden}.u-rail-surface .u-pin{display:none}}
+@media(prefers-reduced-motion:no-preference){.u-rail-surface{transition:width 145ms cubic-bezier(.2,.65,.25,1),box-shadow 145ms ease}.u-rail-surface :is(.u-nav-text,.u-brand>b){transition:opacity 105ms ease}.unified-layout .u-game{transition:background-color var(--ui-motion),border-color var(--ui-motion),box-shadow var(--ui-motion)}.unified-layout .u-game:active{transform:scale(.991)}.unified-layout #dialog[open]{animation:u-open 140ms ease-out}.unified-layout #dialog[open]::backdrop{animation:u-shade 140ms ease-out}@keyframes u-open{from{transform:translateY(5px) scale(.995);opacity:.55}to{transform:none;opacity:1}}@keyframes u-shade{from{opacity:0}to{opacity:1}}}
+/* Filters stay attached to the library while it scrolls; headings are focus targets, not controls. */
+.unified-layout .u-lib-tools{position:sticky;top:0;z-index:2;background:var(--ui-bg);margin-top:-3px;margin-bottom:7px;padding-block:3px 6px;border-bottom:1px solid var(--ui-divider)}.unified-layout .u-head h1:focus{outline:none}
+.unified-layout #uManager{width:min(690px,calc(100% - 26px));max-height:min(640px,calc(100% - 26px));border-radius:var(--ui-radius-lg);box-shadow:none}.unified-layout #uManager[open]{display:flex;flex-direction:column}.unified-layout #uManager::backdrop{background:#08090c6b}.unified-layout #uManager .dialog-head{flex:none}.unified-layout #uManagerContext{font-size:11px;color:var(--ui-muted);margin-top:1px}.unified-layout #uManagerBody{display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:0;overflow:auto;gap:8px}.u-manager-tools{display:flex;gap:6px;align-items:center}.u-manager-tools .search-field{flex:1;min-width:0;background:var(--ui-input)}.u-manager-tools select{max-width:48%;min-height:30px;font-size:11px}.u-manager-list{overflow:auto;scrollbar-width:thin;min-height:49px;max-height:min(358px,48vh);border-block:1px solid var(--ui-border)}.u-manager-row{display:grid;grid-template-columns:50px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 3px;min-height:49px;border-bottom:1px solid var(--ui-divider)}.u-manager-row:last-child{border-bottom:0}.u-entry-thumb{width:50px;height:34px;display:grid;place-items:center;border-radius:var(--ui-radius);overflow:hidden;background:var(--ui-raised);color:var(--ui-muted)}.u-entry-thumb svg{width:100%;height:100%}.u-entry-thumb svg.svg{width:16px;height:16px}.u-entry-name{min-width:0}.u-entry-name b,.u-entry-name small{display:block;overflow-wrap:anywhere}.u-entry-name small{font-size:11px;color:var(--ui-muted)}.u-manager-row .btn{white-space:nowrap;min-height:26px}.u-manager-footer{display:flex;justify-content:space-between;align-items:center;gap:4px 8px;flex-wrap:wrap}.u-manager-footer p{font-size:11px;color:var(--ui-muted)}.u-manager-footer>.btn{margin-left:auto}.u-manager-row .attention,.u-manager-empty.attention{color:var(--ui-accent)}.u-manager-empty{display:grid;gap:4px;padding:12px 5px;color:var(--ui-muted)}.u-path-preview{grid-column:2/-1;padding:3px 0;color:var(--ui-muted);font-size:11px;display:grid;gap:4px}.u-path-preview input{font:11px/1.5 var(--ui-mono);width:100%;min-width:0}.u-path-preview .btn{justify-self:start}.u-mode-options{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.u-mode-options select{min-height:29px}.unified-layout #uManager[data-kind=lua-mode]{width:min(450px,calc(100% - 26px))}.unified-layout #uManager[data-kind=lua-mode] #uManagerBody{display:grid;grid-template-rows:none}.u-detail-meta .mono{overflow-wrap:anywhere}.u-client-note{font-size:11px;color:var(--ui-muted)}
+@media(max-width:620px){.u-manager-row{grid-template-columns:40px minmax(0,1fr) auto;gap:4px}.u-entry-thumb{width:39px;height:30px}.u-manager-row .btn{font-size:11px;padding-inline:4px}.unified-layout #uManagerBody{gap:6px;padding:8px}.u-manager-footer p{flex:1 0 70%}}
+.unified-layout .u-client-settings{padding-top:12px;margin-top:10px;border-top:1px solid var(--ui-border)}.unified-layout .u-client-settings h2{font-size:var(--ui-font-section);font-weight:650;margin-bottom:4px}.unified-layout .u-client-settings .u-client-note{padding:0 4px 3px}.unified-layout .u-client-settings+.u-tool-rows{margin-top:8px}.unified-layout .u-keep-lua{display:flex;align-items:center;gap:6px;font-weight:600}.unified-layout .u-keep-lua input{height:15px;width:15px}
+
+.u-preview-art img,.u-detail-cover img{width:100%;height:100%;object-fit:cover;display:block}.u-preview-art>.svg,.u-detail-cover>.svg{margin:auto;position:relative;top:calc(50% - 8px);color:var(--ui-muted)}</style></head>
+<body><div class="u-app" id="app">
+<aside class="u-rail" aria-label="侧栏"><div class="u-rail-surface" id="uRail"><div class="u-brand"><span data-icon="gamepad"></span><b>Steam Unlock</b></div><nav aria-label="主导航" class="u-nav"><button type="button" data-action="quick-add" aria-label="添加游戏"><span data-icon="plus"></span><span class="u-nav-text">添加游戏</span></button><button type="button" data-action="page-lib" aria-label="游戏库"><span data-icon="grid"></span><span class="u-nav-text">游戏库</span><small id="uNavCount"></small></button><button type="button" data-action="page-tools" aria-label="工具"><span data-icon="box"></span><span class="u-nav-text">工具</span></button><button type="button" data-action="page-settings" aria-label="设置"><span data-icon="settings"></span><span class="u-nav-text">设置</span></button></nav><button class="u-about" type="button" data-action="about" aria-label="关于"><span data-icon="info"></span><span class="u-nav-text">关于</span></button><button class="u-pin" id="uPin" type="button" data-action="pin-rail" aria-pressed="false" title="固定侧栏" aria-label="固定侧栏"><span data-icon="split"></span><span class="u-nav-text">固定侧栏</span></button></div></aside>
+<header class="u-top"><div id="uCrumb">工作台</div><button id="uQuick" type="button" class="u-quick" data-action="quick-add" aria-label="搜索添加游戏"><span data-icon="search"></span><span>搜索添加</span><kbd>Ctrl K</kbd></button><button id="monitor" class="btn u-log-button" type="button" aria-controls="dock" aria-expanded="false"><span data-icon="terminal"></span><span id="uTaskLabel">任务与日志</span></button></header>
+<div class="u-stage"><div class="setup-strip" id="setupStrip" aria-label="环境状态"></div><main class="main" id="main">
+<section class="u-page" id="uLibrary"><header class="u-head u-head-row"><div><h1>游戏库</h1><p id="uLibrarySummary"></p></div><button type="button" class="btn primary" data-action="quick-add"><span data-icon="plus"></span>添加游戏</button></header><div class="u-lib-tools"><label class="search-field"><span data-icon="search"></span><input id="librarySearch" type="search" aria-label="搜索已添加的游戏" placeholder="名称或 App ID" autocomplete="off"></label><select id="uFilter" aria-label="库内状态"><option value="all">全部状态</option><option value="review">待核对</option><option value="installed">已安装</option><option value="missing">未安装</option></select><select id="uSort" aria-label="排序"><option value="recent">最近更新</option><option value="name">按名称</option><option value="id">按 App ID</option></select><div class="u-view" role="group" aria-label="游戏库视图"><button class="icon-button" type="button" data-action="grid-view" aria-label="封面视图" data-icon="grid"></button><button class="icon-button" type="button" data-action="list-view" aria-label="紧凑列表" data-icon="list"></button></div></div><div id="gameList" class="u-game-list"></div><footer class="u-library-foot" id="uSentinel"><span id="uResults" aria-live="polite"></span><button class="flat" type="button" id="uMore" data-action="load-more" hidden>加载更多</button></footer></section>
+<section class="u-page" id="uTools" hidden><header class="u-head"><h1>工具</h1></header><div class="u-tool-rows"><div><span data-icon="import"></span><div><b>修改器下载</b><small>搜索和下载修改器</small></div><button class="btn" type="button" disabled title="修改器下载暂不可用">暂不可用</button></div><div><span data-icon="terminal"></span><div><b>任务与日志</b><small>查看运行结果、筛选记录或导出 TXT。</small></div><button class="btn" type="button" data-action="monitor">打开日志</button></div></div></section>
+<section class="u-page" id="uSettings" hidden><header class="u-head"><h1>设置</h1><p>配置 Steam 环境，或调整工作台外观。</p></header><div id="uEnvironment"></div><section class="u-client-settings" aria-labelledby="uClientSettingsTitle"><h2 id="uClientSettingsTitle">Steam 客户端</h2><div id="uClientState" class="u-client-note" aria-live="polite"></div><div class="u-tool-rows"><div><span data-icon="refresh"></span><div><b>回退到 2026 年 5 月版本</b><small>固定到 2026 年 5 月 22 日版本，并禁止 Steam 客户端自动更新。</small></div><button class="btn" type="button" data-action="client-downgrade">回退并冻结更新…</button></div><div><span data-icon="settings"></span><div><b>净化 Steam</b><small>解除 Unlock 内核注入并恢复客户端自动更新。可选择保留 Lua；此版本尚未接入。</small></div><button class="btn" type="button" data-action="client-cleanup" disabled>暂不可用</button></div></div></section><div class="u-tool-rows"><div><span data-icon="settings"></span><div><label for="uTheme"><b>界面主题</b></label><small>切换后立即应用。</small></div><select id="uTheme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div></div></section>
+</main><div class="u-dock-grip" id="uDockGrip" role="separator" aria-label="调整日志面板高度" aria-orientation="horizontal" aria-valuemin="110" aria-valuemax="300" aria-valuenow="185" tabindex="0" hidden></div><section class="dock console" id="dock" aria-label="输出日志" hidden>
+    <div class="dock-head"><span data-icon="terminal"></span><strong>输出日志</strong><span id="logCount" class="log-count" aria-live="polite"></span><button class="icon-button" id="closeDock" type="button" title="收起日志" aria-label="收起日志" data-icon="down"></button></div>
+    <div class="log-toolbar" role="group" aria-label="日志操作">
+      <label class="search-field log-search"><span data-icon="search"></span><input id="logQuery" type="search" placeholder="搜索日志" aria-label="搜索日志"></label>
+      <select id="logLevel" aria-label="日志级别"><option value="all">全部级别</option><option value="info">信息</option><option value="warn">警告</option><option value="error">错误</option></select>
+      <label class="follow"><input type="checkbox" id="logFollow" checked> 跟随最新</label>
+      <button type="button" class="flat" data-action="export-log"><span data-icon="import"></span> 导出 TXT</button><button type="button" class="flat" data-action="clear-log" id="clearLog">清空</button>
+    </div>
+    <div class="dock-body log-output" id="dockBody" tabindex="0" aria-label="日志内容"></div>
+  </section><footer class="status-bar"><span class="environment"><i></i> 离线预览</span><span class="status-message" id="message" role="status" aria-live="polite"></span><button class="flat dock-toggle" id="openDock" type="button" aria-controls="dock" aria-expanded="false" title="切换日志 (Ctrl+J)"><span id="dockLabel">输出日志</span><span id="dockArrow" data-icon="up"></span></button></footer></div>
+</div><dialog id="dialog" aria-labelledby="dialogTitle"><header class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="icon-button" id="closeDialog" aria-label="关闭" data-icon="close"></button></header><div class="dialog-body" id="dialogBody"></div></dialog><dialog id="uManager" aria-labelledby="uManagerTitle"><header class="dialog-head"><div><h2 id="uManagerTitle"></h2><p id="uManagerContext"></p></div><button type="button" class="icon-button" id="uManagerClose" aria-label="关闭管理窗口" data-icon="close"></button></header><div class="dialog-body" id="uManagerBody"></div></dialog><script>
+'use strict';
+// Original low-data SVG illustrations for this preview, not Steam assets.
+const atlas = {
+  hades: {bg:['#231d4e','#5d3459'], glow:'#ee7ca0', label:'#f8e0e1', drawing:`<g fill="none" stroke="#ffe4cb"><circle cx="355" cy="105" r="74" opacity=".34"/><circle cx="355" cy="105" r="61" stroke-dasharray="2 9" opacity=".65"/><path d="M355 18 430 105 355 192 280 105Z" opacity=".34"/><path d="M355 49 404 105 355 161 306 105Z" stroke-width="2" opacity=".7"/></g><path d="M366 58a50 50 0 1 0 38 83 47 47 0 0 1-38-83Z" fill="#ffd9bb"/><path d="m411 49 4 8 8 4-8 4-4 8-4-8-8-4 8-4Z" fill="#fff2dc"/><path d="m291 155 3 7 6 3-6 3-3 6-3-6-6-3 6-3Z" fill="#ffbda7"/><path d="M0 221 106 192 174 215 237 184 326 211 410 189 480 226V235H0Z" fill="#281e39"/>`},
+  stardew: {bg:['#16393e','#735648'], glow:'#dcad6c', label:'#fff3d7', drawing:`<circle cx="377" cy="79" r="49" fill="#f9cf91"/><path d="m178 149 63-48 39 27 57-40 43 37 43-23 57 26v107H178Z" fill="#507676"/><path d="m141 184 96-49 70 31 59-19 63-4 51-11v103H141Z" fill="#305b54"/><path d="M0 210q90-36 185-28t157-7q84-20 138-11v71H0Z" fill="#204742"/><path d="m325 143 36-25 33 25v36h-69Z" fill="#b96b59"/><path d="m317 143 44-32 41 32" fill="none" stroke="#5b423f" stroke-width="7"/><path d="M354 159h15v20h-15z" fill="#f5c37f"/><path d="M390 235q34-36-12-55l-15 1q30 15-9 54Z" fill="#9c9367" opacity=".7"/>`},
+  hollow: {bg:['#192f55','#344e7b'], glow:'#76b4e1', label:'#e6f2ff', drawing:`<circle cx="350" cy="96" r="65" fill="#91c5e7" opacity=".15"/><path d="M284 223 300 99q9-39 53-55 41 18 51 54l13 126M273 223 286 91q18-52 67-70 51 20 66 71l16 132" stroke="#9dc4e3" fill="none" stroke-width="3" opacity=".45"/><path d="m344 142-24 47 69-1-22-46Z" fill="#233a5b" stroke="#accce8" stroke-width="2"/><path d="M327 114q-12-19-2-39l14 27h25l15-27q10 20-2 39 0 32-25 32-22 0-25-32Z" fill="#e5f6ff"/><ellipse cx="343" cy="124" rx="4.6" ry="7" fill="#203655"/><ellipse cx="362" cy="124" rx="4.6" ry="7" fill="#203655"/><path d="M0 209q130 18 235-9l53 4 73-8 119 13v26H0Z" fill="#152941"/>`},
+  elden: {bg:['#202c28','#6b5935'], glow:'#e9bb64', label:'#fff2d4', drawing:`<g fill="none" stroke="#f8d781"><circle cx="354" cy="112" r="48" stroke-width="2" opacity=".9"/><circle cx="329" cy="79" r="49" stroke-width="2" opacity=".73"/><circle cx="380" cy="79" r="49" stroke-width="2" opacity=".73"/><path d="M354 9v185m-55-37h110m-84 15h59" opacity=".5"/><circle cx="354" cy="98" r="82" stroke-dasharray="2 7" opacity=".46"/></g><path d="M0 210 75 196l50 11 68-17 59 18 64-23 48 14 46-12 70 14v34H0Z" fill="#202b2a"/>`},
+  portal: {bg:['#17263e','#2d5165'], glow:'#65bbed', label:'#edf8ff', drawing:`<g fill="none" stroke="#a8cee8" opacity=".33"><path d="M268 18h185v172H268zM278 28h165v152H278zM310 28v152m100-152v152M278 63h165m-165 86h165"/><path d="m268 18 10 10m165 152 10 10m0-172-10 10m-165 152-10 10"/></g><ellipse cx="331" cy="110" rx="26" ry="68" transform="rotate(12 331 110)" fill="#1a3250" stroke="#7ddeff" stroke-width="5"/><ellipse cx="389" cy="106" rx="24" ry="63" transform="rotate(-12 389 106)" fill="#293a50" stroke="#f0ac73" stroke-width="5"/><path d="M0 206 203 195l76 1 80-17 121 15v41H0Z" fill="#172939"/>`},
+  celeste: {bg:['#2c294e','#64446e'], glow:'#f2a0ca', label:'#ffe7f7', drawing:`<circle cx="394" cy="67" r="38" fill="#f2aed3" opacity=".8"/><path d="M160 203 272 105l35 26 53-89 120 126v67H160Z" fill="#515582"/><path d="m316 116 44-74 64 67-42-14-15 11-14-18-16 28Z" fill="#c5d8f2"/><path d="m255 124 17-19 35 26 11 37-33-26-13 8Z" fill="#aebcdb"/><path d="M0 209q164-15 223-5l60-17 72 10 53-21 72 7v52H0Z" fill="#2a3b64"/><path d="m365 43 4-14m0 0 19 3-6 8-14-5" stroke="#ffcbba" stroke-width="2" fill="#eb8b82"/>`},
+  terraria: {bg:['#233e3b','#406937'], glow:'#a9e879', label:'#f2ffd7', drawing:`<path d="M213 211h32v-21h24v-22h27v-27h32v19h20v-26h38v30h46v17h48v54H213Z" fill="#284b35"/><path d="M350 185v-57h-24v-18h-22V88h17V72h19V58h47v16h22v18h16v22h-24v15h-25v56Z" fill="#86b65b"/><path d="M347 126h28v63h-28z" fill="#886a4b"/><path d="M332 93h14v13h-14zm40-17h18v13h-18zm21 28h13v9h-13z" fill="#c0d88b" opacity=".7"/><path d="M0 203h97v-7h92v8h117v-14h174v45H0Z" fill="#203b31"/>`}
+};
+let artSequence = 0;
+function gameArt(game, miniature = false) {
+  const a = atlas[game.art], id = 'art' + ++artSequence;
+  const stars = [[30,38],[88,25],[148,56],[198,86],[223,29],[265,55],[307,14],[439,30],[458,83],[120,86]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i%3===0?1.9:1.1}" fill="${a.label}" opacity="${i%2===0?.58:.34}"/>`).join('');
+  const titleSize = game.cover.length > 12 ? 23 : 28;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${miniature?'190 12 280 185':'0 0 480 235'}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="${id}b" x2="100%" y2="80%"><stop stop-color="${a.bg[0]}"/><stop offset="1" stop-color="${a.bg[1]}"/></linearGradient><radialGradient id="${id}g" cx="76%" cy="38%" r="65%"><stop stop-color="${a.glow}" stop-opacity=".31"/><stop offset="1" stop-color="${a.glow}" stop-opacity="0"/></radialGradient></defs><path d="M0 0h480v235H0z" fill="url(#${id}b)"/><path d="M0 0h480v235H0z" fill="url(#${id}g)"/>${stars}${a.drawing}${miniature?'':`<path d="M25 133h25" stroke="${a.label}" stroke-opacity=".73" stroke-width="2"/><text x="25" y="169" font-family="Georgia,serif" font-size="${titleSize}" font-weight="bold" letter-spacing=".6" fill="${a.label}">${game.cover}</text><text x="26" y="192" font-family="system-ui,sans-serif" font-size="8" letter-spacing="2.2" fill="${a.label}" opacity=".92">${game.genre}</text>`}</svg>`;
+}
+
+'use strict';
+const make = (id,name,cover,art,genre,aliases,installed,local,hub,dlc=[]) => ({id,name,cover,art,genre,aliases,installed,local,hub,dlc:dlc.map(([name,included])=>({name,included})),lua:null,source:'本地配置',checked:null,updated:0});
+const catalog = [
+  make('1145350','Hades II','HADES II','hades','动作 Roguelike','哈迪斯 2 hades 2',false,41,41,[]),
+  make('367520','空洞骑士','HOLLOW KNIGHT','hollow','银河恶魔城','hollow knight',true,26,27,[['示例扩展 A',true],['示例扩展 B',false],['示例扩展 C',true]]),
+  make('413150','星露谷物语','STARDEW VALLEY','stardew','农场模拟','stardew valley 星露谷',true,32,32,[]),
+  make('620','传送门 2','PORTAL 2','portal','解谜','portal 2 传送门2',true,18,18,[]),
+  make('1245620','艾尔登法环','ELDEN RING','elden','动作角色扮演','法环 elden ring',false,50,51,[['示例扩展 A',false]]),
+  make('504230','蔚蓝','CELESTE','celeste','平台跳跃','celeste',true,14,14,[]),
+  make('105600','泰拉瑞亚','TERRARIA','terraria','沙盒','terraria 泰拉',false,0,23,[])
+];
+const snapshotLabel = v => v ? '示例 #' + v : '未准备';
+const expectedVersion = g => Math.max(g.hub, g.id === '1145350' ? 42 : g.local);
+const needsUpdate = g => g.liveAttention===true;
+const cloneGame = g => ({...g,dlc:g.dlc.map(x=>({...x}))});
+const library = new Map(catalog.slice(0,6).map((g,i)=>[g.id,{...cloneGame(g),updated:6-i}]));
+const findGame = id => library.get(id) || catalog.find(g=>g.id===id);
+const events = [
+  {kind:'info',game:'应用',text:'桌面预览已启动。除手动打开外部来源外，本页不发出网络请求。',time:now()},
+  {kind:'warn',game:'Hades II',text:'本地示例快照早于已知版本；请先从 Hub 检查。',time:now()}
+];
+const defaultSources = Object.freeze([
+  {name:'ManifestAutoUpdate', url:'https://github.com/Auiowu/ManifestAutoUpdate/branches/all?query={appid}'},
+  {name:'MAU', url:'https://github.com/Satisl/MAU/branches/all?query={appid}'}
+]);
+function now(){return new Date().toLocaleTimeString('zh-CN',{hour12:false});}
+function sourceUrl(template,id){
+  if(typeof template!=='string'||template.length>400||!template.includes('{appid}')||!/^\d+$/.test(String(id)))return null;
+  try{const u=new URL(template.replaceAll('{appid}',encodeURIComponent(String(id))));return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
+}
+function validSources(sources){return Array.isArray(sources)&&sources.length===2&&sources.every(x=>typeof x?.name==='string'&&x.name.trim()&&x.name.length<=32&&sourceUrl(x.url,'1145350'));}
+function previewDefaultTheme(){return document.documentElement.classList?.contains('unified-layout')?'dark':'system';}
+function readPreferences(){try{const p=JSON.parse(localStorage.getItem('steam-unlock.preview.preferences.v1'));return {theme:['system','dark','light'].includes(p?.theme)?p.theme:previewDefaultTheme(),sources:validSources(p?.sources)?p.sources:defaultSources};}catch{return {theme:previewDefaultTheme(),sources:defaultSources};}}
+const preferences=readPreferences();
+function selectEvents(query='',level='all'){
+  const term=query.trim().toLocaleLowerCase();
+  return events.filter(e=>(level==='all'||(level==='info'?['ok','info','active'].includes(e.kind):e.kind===level))&&`${e.time} ${e.game} ${e.text}`.toLocaleLowerCase().includes(term));
+}
+const model = {id:catalog[0].id,query:'',steam:true,kernel:false,key:'unset',dialog:null,flow:null,busy:null,dock:false,search:null};
+const canHub = () => model.key === 'valid';
+const ready = () => model.steam && model.kernel && canHub();
+const setupDone = () => Number(model.steam)+Number(model.kernel)+Number(canHub());
+const keyText = () => ({unset:'未设置',valid:'有效',expired:'已过期',error:'验证失败'})[model.key];
+function matches(g,q){return `${g.name} ${g.cover} ${g.aliases} ${g.id}`.toLowerCase().includes(q);}
+function listGames(){return [...library.values()].filter(g=>matches(g,model.query.trim().toLowerCase())).sort((a,b)=>b.updated-a.updated);}
+function searchCatalog(raw){const q=raw.trim().toLowerCase();if(!q)return [];const id=q.match(/^\d+$/)?.[0]||q.match(/^https?:\/\/store\.steampowered\.com\/app\/(\d+)(?:[/?#]|$)/)?.[1];return id?catalog.filter(g=>g.id===id):catalog.filter(g=>matches(g,q));}
+function checkSnapshot(g){
+  if(!canHub())return 'blocked';
+  g.checked=g.hub>g.local?'update':needsUpdate(g)?'missing':'current';
+  return g.checked;
+}
+function proposeSnapshot(g,source){
+  if(source==='hub'&&(!canHub()||g.hub<=g.local))return null;
+  if(source==='community'&&g.id!=='1145350')return null;
+  return {id:g.id,source,from:g.local,to:source==='hub'?g.hub:42};
+}
+function applySnapshot(plan){
+  const g=library.get(plan.id);
+  if(!g||g.local!==plan.from||plan.to<=g.local||(plan.source==='hub'&&!canHub()))return false;
+  g.local=plan.to;g.source=plan.source==='hub'?'ManifestHub（模拟）':'社区候选（模拟）';g.checked='current';return true;
+}
+function addToLibrary(id){
+  if(library.has(id))return library.get(id);
+  const candidate=catalog.find(g=>g.id===id);if(!candidate||!ready())return null;
+  const g=cloneGame(candidate);g.local=g.hub;g.updated=Date.now();g.source='ManifestHub（模拟）';library.set(id,g);return g;
+}
+function exampleLua(g){return g.lua??'';}
+
+'use strict';
+const levelLabels = {info:'信息',ok:'信息',warn:'警告',error:'错误',active:'运行'};
+const themeMedia = window.matchMedia?.('(prefers-color-scheme: dark)');
+function setTheme(){document.documentElement.dataset.theme=preferences.theme==='system'?(themeMedia?.matches?'dark':'light'):preferences.theme;}
+function persistPreferences(){try{localStorage.setItem('steam-unlock.preview.preferences.v1',JSON.stringify(preferences));return true;}catch{return false;}}
+function sourceLinks(g){return `<div class="source-links"><span>外部查找 Lua · App ID ${g.id}</span>${defaultSources.map(x=>{
+  const href=sourceUrl(x.url,g.id);return href?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" data-source="${esc(x.name)}" data-appid="${g.id}" title="在浏览器打开此来源">${esc(x.name)} ${ico('external')}</a>`:'';
+}).join('')}</div>`;}
+function sourceBox(g){return `<div class="source-box">${sourceLinks(g)}<p>网站在新窗口打开。下载后可回到「替换 Lua」预览文件；来源可能没有该 App ID。</p></div>`;}
+function aboutContent(){return '<p>Steam Unlock · 本地工作台</p><p>搜索、游戏配置和客户端操作由本地服务处理。</p><div class="dialog-actions"><a href="/legacy">打开旧版工作台</a>'+btn('关闭','close-dialog')+'</div>';}
+function settingsContent(){const opt=(key,label)=>`<option value="${key}" ${preferences.theme===key?'selected':''}>${label}</option>`;return `<form class="settings-form" id="settingsForm"><div class="setting-row"><label class="settings-label" for="themeSetting">界面主题</label><select id="themeSetting">${opt('system','跟随系统')}${opt('light','浅色')}${opt('dark','深色')}</select></div><div class="source-box"><strong>Lua 外部来源</strong><p>两条 HTTPS 链接均需包含 <code>{appid}</code>，打开时替换为所选游戏的 App ID。</p><div class="source-fields">${preferences.sources.map((item,i)=>`<label>来源 ${i+1} 名称<input class="input-text" id="sourceName${i}" maxlength="32" value="${esc(item.name)}" required></label><label>来源 ${i+1} 链接<input class="input-text" id="sourceUrl${i}" type="url" maxlength="400" value="${esc(item.url)}" required></label>`).join('')}</div></div><p id="settingsError" class="inline-error" role="status"></p><div class="dialog-actions">${btn('恢复默认来源','source-defaults')}<button class="btn primary" type="submit">保存设置</button></div></form>`;}
+function saveSettings(e){if(e.target.id!=='settingsForm')return;e.preventDefault();const sources=[0,1].map(i=>({name:$('sourceName'+i).value.trim(),url:$('sourceUrl'+i).value.trim()}));if(!validSources(sources)){$('settingsError').textContent='请输入来源名称和含有 {appid} 的 HTTPS 链接；不接受带用户名或密码的地址。';return;}preferences.theme=$('themeSetting').value;preferences.sources=sources;setTheme();const saved=persistPreferences();renderInspector();$('dialog').close();event('ok','设置',saved?'主题和来源已保存。':'主题和来源已应用到当前会话；浏览器未允许保存。');}
+async function readLuaFile(e){if(e.target.id!=='luaFile')return;const input=e.target,file=input.files?.[0],owner=model.dialog,hint=$('replaceHint');if(!file)return;
+  if(!/\.lua$/i.test(file.name)||file.size>1024*1024){hint.textContent='请选择不超过 1 MB 的 .lua 文件。';input.value='';return;}
+  try{const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());if(model.dialog!==owner||input.files?.[0]!==file)return;if(!text.trim()||text.includes('\u0000'))throw Error('empty or binary');$('replacement').value=text;hint.textContent='已读取 '+file.name+'，请预览后确认。';}
+  catch{if(model.dialog!==owner||input.files?.[0]!==file)return;hint.textContent='无法读取。请选择非空的 UTF-8 Lua 文本文件。';input.value='';}
+}
+function currentLogs(){return selectEvents($('logQuery').value,$('logLevel').value||'all');}
+function renderMonitor(){
+  const label=model.busy?'运行中 · '+model.busy.label:'输出日志';$('dockLabel').textContent=label;$('monitor').title='查看'+label;$('monitor').setAttribute('aria-label',model.busy?label:'状态：查看输出日志');
+  $('uTaskLabel').textContent=model.busy?'任务运行中':'任务与日志';$('monitor').dataset.running=String(Boolean(model.busy));
+  const logs=currentLogs();$('logCount').textContent=logs.length+' / '+events.length+' 条';$('clearLog').disabled=!events.length;
+  if(!model.dock)return;
+  const out=$('dockBody'),top=out.scrollTop;
+  const pending=model.busy?`<p class="log-running">正在运行 · ${esc(model.busy.subject)} · ${esc(model.busy.label)}</p>`:'';
+  out.innerHTML=pending+(logs.length?table(['时间','级别','来源','输出'],logs.map(e=>[esc(e.time),`<span class="level ${e.kind}">${levelLabels[e.kind]}</span>`,esc(e.game),esc(e.text)])):`<div class="empty">${events.length?'没有匹配日志。试试调整筛选条件。':'暂无输出。新的操作结果会显示在这里。'}</div>`);
+  out.scrollTop=$('logFollow').checked?out.scrollHeight:top;
+}
+function logText(logs){return logs.map(e=>`[${e.time}] [${levelLabels[e.kind]}] [${e.game}] ${e.text}`).join('\r\n')+'\r\n';}
+function exportLogs(){
+  const entries=currentLogs();if(!entries.length){notice('当前没有可导出的日志。');return;}
+  const url=URL.createObjectURL(new Blob(['\uFEFF',logText(entries)],{type:'text/plain;charset=utf-8'}));
+  const a=document.createElement('a');a.href=url;a.download='steam-unlock-log-'+new Date().toISOString().slice(0,10)+'.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);notice('已导出当前筛选的 '+entries.length+' 条日志。');
+}
+function bindProduct(){
+  $('logQuery').addEventListener('input',renderMonitor);$('logLevel').addEventListener('change',renderMonitor);$('logFollow').addEventListener('change',renderMonitor);
+  $('dialogBody').addEventListener('submit',saveSettings);$('dialogBody').addEventListener('change',readLuaFile);
+  document.addEventListener('click',e=>{const link=e.target.closest('a[data-source]');if(link)event('info',findGame(link.dataset.appid)?.name||'Lua 来源','打开外部来源：'+link.dataset.source+'。');});
+  setTheme();themeMedia?.addEventListener?.('change',()=>{if(preferences.theme==='system')setTheme();});
+}
+
+function unifiedInspector(g){
+  const attention=needsUpdate(g), count=g.dlc.filter(x=>x.included).length, checked=g.checked;
+  const hubBusy=model.busy?.label==='检查 Hub 快照'&&model.busy.subject===g.name;
+  const blocked=!canHub();
+  const hint=hubBusy?'正在检查 Hub 版本，请稍候。':blocked?`Hub Key ${keyText()}。验证后才能检查版本；社区来源不受影响。`:checked==='missing'?'Hub 没有所需版本，本地快照未变更。':checked==='update'?'Hub 有较新版本，先核对再更新。':checked==='current'?'本地快照不早于 Hub 返回版本。':attention?'本地快照待核对。默认从 Hub 检查。':'尚未检查 Hub 版本。';
+  const statusText=hubBusy?'检查中':blocked?'Key 待验证':checked==='missing'?'Hub 缺版本':checked==='update'?'有新版':checked==='current'?'已核对':'未检查';
+  const metrics=(items)=>`<dl class="workspace-metrics">${items.map(([title,text])=>`<div><dt>${title}</dt><dd>${text}</dd></div>`).join('')}</dl>`;
+  return `<article class="maintenance" aria-label="配置">
+    <header class="u-detail-head"><span class="u-detail-cover" aria-hidden="true">${g.image?'<img src="'+esc(g.image)+'" alt="">':ico('gamepad')}</span><div><h2 id="gameTitle" tabindex="-1">${esc(g.name)}</h2><div class="u-detail-meta"><span class="mono">App ID ${g.id}</span><span>Steam ${g.installed?'已安装':'未安装'}</span>${attention?'<span class="attention">快照待核对</span>':''}</div></div></header>
+    <div class="maintenance-rows">
+      <section class="maintenance-row snapshot-section"><div class="row-title"><span class="row-icon">${ico('refresh')}</span><h3>更新快照</h3></div><div class="row-info">${metrics([['本地快照',`<span class="mono">${g.buildid?'Build '+esc(g.buildid):'未记录 Build'} · ${g.manifests} 份清单缓存</span>`],['Hub 状态',esc(statusText)]])}<p aria-live="polite">${esc(hubBusy?hint:g.note||hint)}</p></div><div class="row-actions">${btn(hubBusy?'正在检查…':'从 Hub 更新','check-hub',{icon:hubBusy?'loader':'refresh',primary:true,extra:hubBusy?'disabled data-loading="true" aria-busy="true"':model.busy?'disabled':''})}${checked==='missing'&&!hubBusy?btn('查社区候选','community',{icon:'search'}):''}</div></section>
+      <section class="maintenance-row"><div class="row-title"><span class="row-icon">${ico('box')}</span><h3>DLC 管理</h3></div><div class="row-info">${metrics([['纳入当前配置',`<span class="mono">${count} / ${g.dlc.length}</span>`]])}<p>${g.dlc.length?'仅统计配置记录，不代表已购买或安装。':'DLC 名称与配置数据尚未接入。'}</p></div><div class="row-actions">${btn('管理 DLC','manage-dlc')}</div></section>
+      <section class="maintenance-row lua-row"><div class="row-title"><span class="row-icon">${ico('list')}</span><h3>Lua 配置</h3></div><div class="row-info">${metrics([['当前来源',esc(g.source)],['版本模式',esc(({fixed:'固定版本',auto:'自动选择',mixed:'混合',unavailable:'不可用'})[g.serverMode]||'未识别')]])}${sourceLinks(g)}</div><div class="row-actions">${btn('版本模式','switch-lua-mode')}${btn('编辑 Lua','lua')}${btn('替换 Lua','replace',{icon:'import'})}</div></section>
+      <section class="maintenance-row"><div class="row-title"><span class="row-icon">${ico('grid')}</span><h3>创意工坊</h3></div><div class="row-info"><p>查看当前游戏的订阅项目、安装状态和文件位置。</p></div><div class="row-actions">${btn('管理 Mod','manage-workshop')}</div></section>
+    </div>
+  </article>`;
+}
+
+'use strict';
+const u={page:'lib',limit:24,shown:0,view:'grid',preferred:null,libScroll:0,rows:[],search:null,detailId:null,modal:null};
+const pages={lib:['uLibrary','游戏库'],tools:['uTools','工具'],settings:['uSettings','设置']};
+function seedUnified(){
+  const stems=['北境','雾港','星环','旧城','赤沙','深空','群岛','边境','暮谷','海崖','长夜','浮岛','寒原','灰塔','静海','远岸','白桦','岩湾'];
+  const kinds=['远征','工坊','档案','列车','航线','回声','信标','营地','巡游','地图','哨站','遗迹','电台'];
+  for(let i=0;i<234;i++){const g=make(String(90000000+i),stems[i%18]+kinds[Math.floor(i/18)],'','portal','虚构样本','测试样本 sample',i%4!==0,30+i%23,30+i%23+(i%6===0?1:0));g.updated=-i-1;g.synthetic=true;library.set(g.id,g);}
+}
+function uButton(text,action,extra=''){return `<button type="button" class="btn" data-action="${action}" ${extra}>${text}</button>`;}
+function uGo(page,{focus=true}={}){
+  if(!pages[page])return;
+  if(u.page==='lib'&&page!=='lib')u.libScroll=$('main').scrollTop;
+  const changed=u.page!==page;u.page=page;
+  for(const [key,[id]] of Object.entries(pages))$(id).hidden=key!==page;
+  document.querySelectorAll('.u-nav button').forEach(b=>b.dataset.action==='page-'+page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  $('uCrumb').textContent=pages[page][1];
+  if(page==='lib'&&u.shown===0)unifiedRenderList();if(page==='settings'){paintEnvironment();paintClientSettings();}
+  if(changed)$('main').scrollTop=page==='lib'?u.libScroll:0;syncRail({anchor:false});
+  if(focus){const node=$(pages[page][0]).querySelector('h1');node.tabIndex=-1;node.focus({preventScroll:true});}
+}
+function rowsForLibrary(){
+  const term=$('librarySearch').value.trim().toLowerCase(),filter=$('uFilter').value,sort=$('uSort').value;
+  return [...library.values()].filter(g=>matches(g,term)&&(filter==='all'||(filter==='review'?needsUpdate(g):filter==='installed'?g.installed:!g.installed)))
+    .sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'zh-CN')||+a.id-+b.id:sort==='id'?+a.id-+b.id:b.updated-a.updated||+a.id-+b.id);
+}
+function sampleCover(){return `<span class="u-placeholder" title="虚构测试条目">${ico('gamepad')}<span>示例游戏</span></span>`;}
+function cardMarkup(g){const status=needsUpdate(g)?'快照待核对':g.installed?'已安装':'未安装';return `<button class="u-game" type="button" data-game="${g.id}" ${g.id===model.id?'aria-current="true"':''}><span class="u-preview-art" aria-hidden="true">${g.image?'<img src="'+esc(g.image)+'" loading="lazy" alt="">':ico('gamepad')}</span><span class="u-game-info"><span><b>${esc(g.name)}</b><small>${status} · ${g.id}</small></span><span class="u-game-state ${needsUpdate(g)?'attention':''}">${ico(needsUpdate(g)?'warning':g.installed?'check':'minus')}</span></span></button>`;}
+function updateLibraryCount(){
+  const records=[...library.values()];$('uNavCount').textContent=records.length;
+  $('uLibrarySummary').textContent=`${records.length} 款 · ${records.filter(needsUpdate).length} 款待核对`;
+  $('uResults').textContent=u.rows.length?`已显示 ${u.shown} / ${u.rows.length} 款${u.shown===u.rows.length?' · 已全部加载':''}`:'没有匹配的游戏';$('uMore').hidden=u.shown>=u.rows.length;
+}
+function unifiedRenderList({reset=false}={}){
+  if(reset)u.shown=0;
+  const node=$('gameList');u.rows=rowsForLibrary();u.shown=Math.min(u.rows.length,Math.max(u.shown,u.limit));
+  for(const b of document.querySelectorAll('.u-view button'))b.setAttribute('aria-pressed',String(b.dataset.action===u.view+'-view'));
+  node.classList.toggle('is-list',u.view==='list');node.innerHTML=u.shown?u.rows.slice(0,u.shown).map(cardMarkup).join(''):`<div class="u-empty">${ico('search')}<strong>${live.loading?'正在读取本地游戏库…':live.error?esc(live.error):'没有符合条件的游戏'}</strong>${live.loading?'':live.error?uButton('重试','live-reload'):uButton('清除筛选','clear-filter')}</div>`;updateLibraryCount();
+}
+function appendLibrary(){if(u.page!=='lib'||u.shown>=u.rows.length)return;const from=u.shown;u.shown=Math.min(u.shown+u.limit,u.rows.length);$('gameList').insertAdjacentHTML('beforeend',u.rows.slice(from,u.shown).map(cardMarkup).join(''));updateLibraryCount();}
+function refreshGameCards(){
+  // Detail mutations can change the active filter. Preserve the rendered depth and scroll.
+  const main=$('main'),top=main.scrollTop;unifiedRenderList();if(u.page==='lib')main.scrollTop=top;
+}
+function unifiedPick(id){
+  if(!library.has(id))return;model.id=id;u.preferred=id;u.detailId=id;
+  $('gameList').querySelector('[aria-current=true]')?.removeAttribute('aria-current');$('gameList').querySelector(`[data-game="${id}"]`)?.setAttribute('aria-current','true');
+  open('detail',{id});
+}
+function unifiedInspectorDraw(){const g=library.get(u.detailId);if(g&&model.dialog?.kind==='detail'){
+  const current=document.activeElement,action=$('inspector')?.contains(current)?current.dataset.action:null;const scroll=$('dialogBody').scrollTop;
+  paintDetail(g);$('dialogBody').scrollTop=scroll;if(action)$('inspector').querySelector(`[data-action="${action}"]:not(:disabled)`)?.focus({preventScroll:true});
+}}
+function paintDetail(g){$('dialogTitle').textContent='游戏详情';$('dialogBody').innerHTML=`<div id="inspector">${unifiedInspector(g)}</div>`;}
+function paintEnvironment(){
+  $('uEnvironment').innerHTML=`<div class="u-tool-rows"><div>${ico('folder')}<div><b>Steam 路径</b><small>${model.steam?'已检测':'未检测'}</small></div>${uButton('检测','detect-steam')}</div><div>${ico('box')}<div><b>内核</b><small>${model.kernel?'已就绪':'待配置'}</small></div>${uButton(model.kernel?'重新检查':'安装 / 修复','kernel')}</div><div>${ico('activity')}<div><b>ManifestHub Key</b><small>${keyText()}</small></div>${uButton('验证 Key','key')}</div></div>${u.search?.rows.length&&!u.search.finished&&u.search.resume?`<div class="u-env-note">搜索结果已保留。${uButton('返回添加','resume-add')}</div>`:''}`;
+}
+function validateSearchInput(value){
+  const q=value.trim();if(!q||q.length>180)return {error:'请输入不超过 180 字符的游戏名称、App ID 或商店链接。'};
+  if(/^\d+$/.test(q)){if(!/^[1-9]\d{0,9}$/.test(q)||Number(q)>4294967295)return {error:'App ID 格式无效。'};return {query:q,id:q};}
+  if(/[:/\\]|^www\./i.test(q)){
+    try{const url=new URL(q),id=url.pathname.match(/^\/app\/([1-9]\d{0,9})(?:\/[^/]+)?\/?$/)?.[1];
+      if(url.origin!=='https://store.steampowered.com'||url.username||url.password||!id||Number(id)>4294967295)throw Error('invalid');return {query:id,id};
+    }catch{return {error:'只接受 Steam 官方 HTTPS 商店游戏链接，例如 https://store.steampowered.com/app/105600/。'};}
+  }
+  return {query:q};
+}
+function validatedCandidates(results,request){
+  const seen=new Set();return results.filter(g=>{
+    const entry=catalog.find(item=>item.id===g?.id);
+    if(!entry||typeof g.name!=='string'||g.name!==entry.name||!g.name.trim()||!/^[1-9]\d{0,9}$/.test(g.id)||Number(g.id)>4294967295||(request.id&&request.id!==g.id)||seen.has(g.id))return false;
+    seen.add(g.id);return true;
+  }).map(g=>({id:g.id,name:g.name}));
+}
+function defaultSearch(){return {term:'',rows:[],loading:false,picked:null,request:null,error:'',adding:false,resume:false,finished:false};}
+function paintSearchModal({restore=null}={}){
+  const s=u.search??=defaultSearch(),chosen=s.rows.find(g=>g.id===s.picked),existing=chosen&&library.has(chosen.id),body=$('dialogBody');
+  $('dialogTitle').textContent='添加游戏';
+  body.innerHTML=`<form id="globalSearch" class="u-search-form"><label class="search-field">${ico('search')}<input id="searchGame" type="search" maxlength="180" autocomplete="off" placeholder="名称、App ID 或 Steam 商店链接" aria-label="搜索游戏" value="${esc(s.term)}" ${s.adding?'disabled':''} required></label><button type="submit" class="btn primary" ${s.adding?'disabled':''}>${ico('search')}搜索</button></form>
+    <div id="uSearchResults" aria-live="polite">${s.loading?`<div class="u-env-note u-busy">${ico('loader')} 正在搜索 Steam 商店…</div>`:s.error?`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(s.error)}</div>`:s.request&&!s.rows.length?'<div class="u-empty"><strong>没有找到匹配的游戏</strong><span>可尝试「泰拉瑞亚」或 105600。</span></div>':s.rows.length?`<p class="u-source-caption">Steam 商店 · 请选择已核对名称与 App ID 的结果。</p><div class="u-candidates" role="group" aria-label="搜索结果">${s.rows.map(g=>`<button class="u-candidate" data-action="pick-candidate" data-id="${g.id}" aria-pressed="${g.id===s.picked}" ${s.adding?'disabled':''} type="button">${ico(g.id===s.picked?'check':'gamepad')}<span><b>${esc(g.name)}</b><small>App ID ${g.id}${library.has(g.id)?' · 已入库':g.verified?'':' · 未验证商店名称'}</small></span></button>`).join('')}</div>`:'<p class="u-source-caption">搜索后请先选中一项，再确认入库。</p>'}</div>
+    ${chosen?`<div class="u-env-note">已选：<strong>${esc(chosen.name)}</strong><span class="mono">App ID ${chosen.id}</span></div>${!existing&&!ready()?`<div class="u-env-note u-note-warn">先完成环境配置，之后会回到这条结果。${uButton('继续配置','setup-for-add')}</div>`:''}`:''}
+    <div class="dialog-actions">${uButton(s.adding?'后台继续':'取消','close-dialog')}${btn(s.adding?'正在入库…':existing?'打开已入库游戏':'确认入库','add-selected',{primary:true,extra:!chosen||!existing&&(!ready()||model.busy||!chosen.verified)||s.loading?'disabled':''})}</div>`;
+  if(restore==='query'){$('searchGame').focus({preventScroll:true});}
+  if(restore==='candidate')body.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+}
+function runCandidateSearch(form){
+  if(u.search?.adding)return;const term=form.querySelector('input').value, request=validateSearchInput(term);const s={...defaultSearch(),term};u.search=s;
+  if(request.error){s.error=request.error;paintSearchModal({restore:'query'});return;}
+  s.loading=true;s.request=request;paintSearchModal({restore:'query'});
+  setTimeout(()=>{if(u.search!==s)return;s.rows=validatedCandidates(searchCatalog(request.query),request);s.loading=false;if(model.dialog?.kind==='add-games'){const restore=document.activeElement?.id==='searchGame'?'query':null;paintSearchModal({restore});}},160);
+}
+function bindUnified(){
+  library.clear();events.length=0;bindUnifiedInteractions();bindUnifiedManagers();const reset=()=>{u.libScroll=0;unifiedRenderList({reset:true});$('main').scrollTop=0;syncRail({anchor:false});};
+  $('librarySearch').addEventListener('input',reset);$('uFilter').addEventListener('change',reset);$('uSort').addEventListener('change',reset);
+  $('main').addEventListener('scroll',()=>{if(u.page!=='lib'||$('dialog').open)return;const node=$('main');if(performance.now()>ux.guard)syncRail();if(node.scrollHeight-node.scrollTop-node.clientHeight<110)appendLibrary();},{passive:true});
+  $('librarySearch').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){const first=$('gameList').querySelector('button');if(first){e.preventDefault();first.focus();}}});
+  $('gameList').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;let all=[...$('gameList').querySelectorAll('[data-game]')];const i=all.indexOf(document.activeElement);if(i<0)return;const cols=getComputedStyle($('gameList')).gridTemplateColumns.split(/\s+/).length||1;const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols};e.preventDefault();if(i+delta[e.key]>=all.length){appendLibrary();all=[...$('gameList').querySelectorAll('[data-game]')];}all[e.key==='Home'?0:e.key==='End'?all.length-1:Math.max(0,Math.min(all.length-1,i+delta[e.key]))]?.focus();});
+  $('dialogBody').addEventListener('input',e=>{
+    if(e.target.id!=='searchGame'||u.search?.adding)return;
+    const value=e.target.value;if(value===u.search?.term)return;
+    u.search={...defaultSearch(),term:value};
+    // Replace stale candidates immediately, but keep the active typing field and caret.
+    $('uSearchResults').innerHTML='<p class="u-source-caption">按 Enter 或点击搜索更新结果。</p>';
+    $('dialogBody').querySelectorAll('.u-env-note').forEach(x=>x.remove());
+    const confirm=$('dialogBody').querySelector('[data-action="add-selected"]');confirm.disabled=true;confirm.textContent='确认入库';
+  });
+  $('dialogBody').addEventListener('change',updateKeepLua);
+  $('dialogBody').addEventListener('submit',e=>{if(e.target.id==='globalSearch'){e.preventDefault();runLiveSearch(e.target);}});
+  document.addEventListener('keydown',e=>{if($('dialog').open||!(e.ctrlKey||e.metaKey))return;const key=e.key.toLowerCase();if(!['k','f','j'].includes(key))return;e.preventDefault();if(key==='j')showMonitor(!model.dock);else if(key==='f'){uGo('lib',{focus:false});$('librarySearch').focus();$('librarySearch').select();}else uAction('quick-add');});
+}
+function uAction(name,b){
+  if(name.startsWith('page-')){uGo(name.slice(5));return true;}
+  if(name==='quick-add'||name==='resume-add'){u.search??=defaultSearch();if(u.search.finished)u.search=defaultSearch();open('add-games');return true;}
+  if(name==='setup-for-add'){u.search.resume=true;$('dialog').close();uGo('settings');return true;}
+  if(name==='pick-candidate'){if(u.search&&!u.search.adding&&u.search.rows.some(g=>g.id===b.dataset.id)){u.search.picked=b.dataset.id;paintSearchModal({restore:'candidate'});}return true;}
+  if(name==='add-selected'){
+    const s=u.search,g=s?.rows.find(item=>item.id===s.picked);if(!g||s.adding||s.loading)return true;
+    if(library.has(g.id)){uGo('lib',{focus:false});unifiedPick(g.id);return true;}
+    if(!ready()||model.busy||!validatedCandidates([g],s.request).length)return true;
+    s.adding=true;paintSearchModal();$('closeDialog').focus({preventScroll:true});
+    work('准备并添加游戏',g.name,()=>{s.adding=false;const result=addToLibrary(g.id);if(!result){s.error='环境状态发生变化，未入库。';event('error','游戏库',s.error);return;}
+      s.finished=true;refreshGameCards();if(model.dialog?.kind==='add-games'&&u.search===s){uGo('lib',{focus:false});unifiedPick(g.id);}event('ok',g.name,'已添加到游戏库。');});return true;
+  }
+  if(name==='grid-view'||name==='list-view'){const current=$('main').scrollTop;u.view=name.slice(0,-5);unifiedRenderList();$('main').scrollTop=current;return true;}
+  if(name==='load-more'){const n=u.shown;appendLibrary();$('gameList').children[n]?.focus();return true;}
+  if(name==='clear-filter'){$('librarySearch').value='';$('uFilter').value='all';u.libScroll=0;unifiedRenderList({reset:true});$('librarySearch').focus();return true;}
+  if(name==='setup'){uGo('settings');return true;}
+  if(['manage-dlc','manage-workshop','switch-lua-mode'].includes(name)){showManager({'manage-dlc':'dlc','manage-workshop':'workshop','switch-lua-mode':'lua-mode'}[name],b);return true;}
+  if(name==='client-downgrade'||name==='client-cleanup'){open(name,{keepLua:true,running:false,done:false});return true;}
+  if(name==='confirm-client-change'){confirmClientChange();return true;}
+  if(name==='back-game'){if(u.detailId)open('detail',{id:u.detailId});return true;}
+  if(name==='detail-done'){refreshGameCards();if(u.detailId)open('detail',{id:u.detailId});else $('dialog').close();return true;}
+  if(name==='pin-rail'){toggleRailPin();return true;}
+  if(name==='detect-steam'||name==='kernel'){if(name==='detect-steam')model.steam=true;else model.kernel=true;event('ok','环境',name==='kernel'?'内核就绪。':'检测到示例 Steam 路径。');renderSetup();paintEnvironment();paintClientSettings();$('uEnvironment').querySelector('button')?.focus();return true;}
+  return false;
+}
+function uModalContent(d){
+  if(d.kind==='key-live'){paintLiveKey();return true;}
+  if(d.kind==='path-live'){liveFolderForm();return true;}
+  if(d.kind==='kernel-live'){$('dialogTitle').textContent='安装 / 修复内核';$('dialogBody').innerHTML='<p>确认后安装到当前 Steam 目录。请先完全退出 Steam；此操作不会禁止自动更新。</p><div class="dialog-actions">'+btn('取消','close-dialog')+btn('确认安装','install-live-kernel',{primary:true,extra:live.health?.steam_running?'disabled':''})+'</div>';return true;}
+  if(d.kind==='hub-live'){$('dialogTitle').textContent='从 Hub 更新配置';$('dialogBody').innerHTML='<p>'+esc(canHub()?'该操作会实际更新本地配置，不只是检查。':'请先在设置中验证 Hub Key。')+'</p><div class="dialog-actions">'+btn('返回详情','back-game')+btn('确认更新','confirm-live-hub',{primary:true,extra:!canHub()?'disabled':''})+'</div>';return true;}
+  if(isClientDialog(d)){paintClientDialog();return true;}
+  if(d.kind==='add-games'){paintSearchModal();return true;}
+  if(d.kind==='detail'){const g=library.get(d.id);if(g)paintDetail(g);return true;}
+  return false;
+}
+function unifiedModalClosed(){const id=u.detailId;u.detailId=null;if(id){const b=$('gameList').querySelector(`[data-game="${id}"]`);if(b&&u.page==='lib'){b.focus({preventScroll:true});return true;}}return false;}
+
+'use strict';
+const ux={pinned:false,guard:0,dropTarget:null,drag:null,loadFile:0,compact:false};
+function railAnchor(){
+  const main=$('main'),top=main.getBoundingClientRect().top;
+  const cards=$('gameList').children,edge=Math.max(top,document.querySelector('.u-lib-tools').getBoundingClientRect().bottom);
+  let lo=0,hi=cards.length;
+  while(lo<hi){const i=(lo+hi)>>1;if(cards[i].getBoundingClientRect().bottom<=edge)lo=i+1;else hi=i;}
+  const card=cards[lo];return card?{card,offset:card.getBoundingClientRect().top-top}:null;
+}
+function syncRail({anchor=true}={}){
+  const main=$('main'),compact=!ux.pinned&&u.page==='lib'&&main.scrollTop>35;
+  if(ux.compact===compact)return;
+  const mark=anchor&&u.page==='lib'&&main.scrollTop>0?railAnchor():null;
+  ux.compact=compact;$('app').dataset.compactRail=String(compact);
+  if(mark){const delta=mark.card.getBoundingClientRect().top-main.getBoundingClientRect().top-mark.offset;if(delta){ux.guard=performance.now()+110;main.scrollTop+=delta;}}
+}
+function toggleRailPin(){
+  ux.pinned=!ux.pinned;$('uPin').setAttribute('aria-pressed',String(ux.pinned));
+  const title=ux.pinned?'取消固定侧栏':'固定侧栏';$('uPin').setAttribute('aria-label',title);$('uPin').title=title;$('uPin').querySelector('.u-nav-text').textContent=title;syncRail();
+}
+function resizeLog(height){
+  const stage=$('main').parentElement,available=stage.clientHeight-$('setupStrip').offsetHeight-$('openDock').closest('footer').offsetHeight;
+  const max=Math.max(110,Math.min(380,available-120)),value=Math.max(110,Math.min(max,Math.round(height)));
+  $('app').style.setProperty('--u-dock-height',value+'px');$('uDockGrip').setAttribute('aria-valuemax',max);$('uDockGrip').setAttribute('aria-valuenow',value);
+}
+function syncLogGrip(){const grip=$('uDockGrip');grip.hidden=!model.dock;if(model.dock)resizeLog($('dock').offsetHeight);}
+function bindLogGrip(){const grip=$('uDockGrip');
+  const end=()=>{ux.drag=null;delete grip.dataset.dragging;delete $('app').dataset.resizing;};
+  grip.addEventListener('pointerdown',e=>{if(e.button!==0)return;e.preventDefault();grip.focus({preventScroll:true});ux.drag={y:e.clientY,height:$('dock').offsetHeight};grip.setPointerCapture(e.pointerId);grip.dataset.dragging='true';$('app').dataset.resizing='true';});
+  grip.addEventListener('pointermove',e=>{if(ux.drag&&grip.hasPointerCapture(e.pointerId))resizeLog(ux.drag.height+ux.drag.y-e.clientY);});
+  grip.addEventListener('lostpointercapture',end);grip.addEventListener('pointercancel',end);
+  grip.addEventListener('keydown',e=>{if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;e.preventDefault();resizeLog(e.key==='Home'?110:e.key==='End'?380:$('dock').offsetHeight+(e.key==='ArrowUp'?16:-16));});
+  grip.addEventListener('dblclick',()=>resizeLog(185));
+  window.addEventListener('resize',()=>{if(model.dock)resizeLog($('dock').offsetHeight);});
+}
+function setDropTarget(target){
+  if(ux.dropTarget===target)return;
+  if(ux.dropTarget){delete ux.dropTarget.dataset.dropTarget;const desc=ux.dropTarget.querySelector('small');if(desc&&desc.dataset.before!==undefined){desc.textContent=desc.dataset.before;delete desc.dataset.before;}}
+  ux.dropTarget=target;
+  if(target){target.dataset.dropTarget='true';const desc=target.querySelector('small');if(desc){desc.dataset.before=desc.textContent;desc.textContent='松开以预览 Lua';}}
+}
+const hasFileDrag=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
+async function previewDroppedLua(file,id){
+  if(!file||!/\.lua$/i.test(file.name)||file.size>1024*1024){notice('请只拖入一个不超过 1 MB 的 .lua 文件。');return;}
+  const step=++ux.loadFile,modalGeneration=generation;let text;
+  try{text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());if(!text.trim()||text.includes('\u0000'))throw Error('invalid');}
+  catch{if(ux.loadFile===step)notice('无法读取文件，请使用非空的 UTF-8 Lua 文本。');return;}
+  if(ux.loadFile!==step||generation!==modalGeneration||u.page!=='lib'||$('dialog').open||!library.has(id))return;
+  // Capture the target from the drop, never from a newer selection.
+  model.id=id;u.preferred=id;u.detailId=id;
+  $('gameList').querySelector('[aria-current=true]')?.removeAttribute('aria-current');$('gameList').querySelector(`[data-game="${id}"]`)?.setAttribute('aria-current','true');
+  open('replace',{id,text,preview:true});event('info',library.get(id).name,'已预览拖入的 Lua 文本，尚未替换。');
+}
+function bindCardDrop(){const grid=$('gameList');
+  document.addEventListener('dragover',e=>{if(hasFileDrag(e))e.preventDefault();});
+  document.addEventListener('drop',e=>{if(hasFileDrag(e))e.preventDefault();});
+  grid.addEventListener('dragover',e=>{if(!hasFileDrag(e)||$('dialog').open)return;const to=e.target.closest('[data-game]');e.preventDefault();if(e.dataTransfer)e.dataTransfer.dropEffect=to?'copy':'none';setDropTarget(to);});
+  grid.addEventListener('dragleave',e=>{if(!e.relatedTarget||!grid.contains(e.relatedTarget))setDropTarget(null);});
+  grid.addEventListener('drop',e=>{if(!hasFileDrag(e))return;e.preventDefault();const to=e.target.closest('[data-game]'),files=e.dataTransfer.files;setDropTarget(null);if(!to||$('dialog').open)return;if(files.length!==1){notice('一次只能预览一个 .lua 文件。');return;}previewDroppedLua(files[0],to.dataset.game);});
+  window.addEventListener('blur',()=>setDropTarget(null));
+  document.addEventListener('dragend',()=>setDropTarget(null));
+}
+function bindUnifiedInteractions(){
+  const theme=$('uTheme');theme.value=preferences.theme;
+  theme.addEventListener('change',()=>{preferences.theme=theme.value;setTheme();const saved=persistPreferences();notice(saved?'已切换界面主题。':'已切换主题，当前浏览器不允许保存。');});
+  bindLogGrip();bindCardDrop();
+}
+
+'use strict';
+const workshopSamples={
+  '620':[
+    {id:'960000001',name:'环形实验室',author:'Portal 样例',subscribedAt:'2026-12-09T15:20:00+08:00',installed:true,art:'portal'},
+    {id:'960000002',name:'协作测试：双向通道',author:'Portal 样例',subscribedAt:'2026-12-04T09:30:00+08:00',installed:true,art:'hollow'},
+    {id:'960000003',name:'重力回廊',author:'Portal 样例',subscribedAt:'2026-12-10T20:10:00+08:00',installed:false,art:null},
+  ],
+  '105600':[{id:'960000004',name:'暮光地图',author:'Terraria 样例',subscribedAt:'2026-12-06T11:00:00+08:00',installed:true,art:'terraria'}]
+};
+const dlcSamples={
+  '367520':[['扩展样例 A：失落遗迹','hollow'],['扩展样例 B：灰色回廊','hades'],['扩展样例 C：远岸之旅','celeste']],
+  '1245620':[['扩展样例 A：远山故事','elden']]
+};
+const unifiedClient={current:'示例 · 当前版本',updatesBlocked:false,luaRemoved:false};
+const pinnedSteamVersion='2026 年 5 月 22 日（1779486452）';
+let manager=null;
+// Preserve unrelated lines and CRLF; never insert a version directive into text without one.
+function luaMode(text){let active=0,inactive=0;for(const line of text.split('\n')){if(/^[ \t]*setManifestid[ \t]*\(/.test(line))active++;else if(/^[ \t]*--[ \t]*setManifestid[ \t]*\(/.test(line))inactive++;}return {active,inactive};}
+function luaModeLabel(mode){return mode.active&&mode.inactive?'混合':mode.active?'固定版本':mode.inactive?'自动选择':'无版本指令';}
+function luaChangeMode(text,kind){return text.split('\n').map(line=>kind==='auto'?line.replace(/^([ \t]*)(?=setManifestid[ \t]*\()/,'$1-- '):line.replace(/^([ \t]*)--[ \t]*(?=setManifestid[ \t]*\()/,'$1')).join('\n');}
+function demoLuaText(g){if(g.lua!==null&&g.lua!==undefined)return g.lua;return '-- 离线样例，只演示版本模式切换\nsetManifestid(900000001, "9000000000000000001")';}
+function showManager(kind,trigger){
+  const base=$('dialog'),g=library.get(u.detailId),dlg=$('uManager');
+  if(!base.open||model.dialog?.kind!=='detail'||!g||dlg.open)return;
+  manager={kind,id:g.id,search:'',sort:'newest',path:null,focus:trigger||document.activeElement};
+  if(kind==='dlc')manager.draft=g.dlc.map(x=>x.included);
+  if(kind==='lua-mode'){manager.original=exampleLua(g);manager.mode=luaMode(manager.original);}
+  dlg.dataset.kind=kind;
+  $('uManagerTitle').textContent={dlc:'DLC 管理',workshop:'创意工坊 Mod', 'lua-mode':'Lua 版本模式'}[kind];
+  $('uManagerContext').textContent=g.name+' · App ID '+g.id;
+  paintManager();dlg.showModal();($('uManagerSearch')||$('uLuaModeChoice')||$('uManagerClose')).focus({preventScroll:true});
+}
+function managerThumb(art){return `<span class="u-entry-thumb" aria-hidden="true">${art?gameArt({art,cover:''},true):ico('box')}</span>`;}
+function managerRows(){
+  const m=manager,g=library.get(m.id),q=m.search.trim().toLocaleLowerCase();
+  if(m.kind==='dlc')return g.dlc.map((x,i)=>({i,name:dlcSamples[g.id]?.[i]?.[0]||x.name,art:dlcSamples[g.id]?.[i]?.[1]||null})).filter(x=>x.name.toLocaleLowerCase().includes(q));
+  return [...(workshopSamples[g.id]||[])].filter(x=>x.name.toLocaleLowerCase().includes(q)).sort((a,b)=>(m.sort==='oldest'?1:-1)*(Date.parse(a.subscribedAt)-Date.parse(b.subscribedAt)));
+}
+const dateLabel=value=>value?new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Shanghai'}).format(Date.parse(value)):'时间未知';
+function paintManager(){
+  const m=manager,body=$('uManagerBody');
+  if(m.kind!=='lua-mode'){body.innerHTML='<p>此版本尚未连接真实 '+(m.kind==='dlc'?'DLC':'创意工坊订阅')+' 数据。</p>';return;}
+  if(m.kind==='lua-mode'){
+    const current=luaModeLabel(m.mode), canChange=m.mode.active+m.mode.inactive>0;
+    body.innerHTML=`<div class="u-env-note">当前模式：<strong>${current}</strong></div>${canChange?`<div class="u-mode-options"><label for="uLuaModeChoice">切换为</label><select id="uLuaModeChoice"><option value="auto" ${m.mode.active?'selected':''}>自动选择版本</option><option value="fixed" ${!m.mode.active?'selected':''}>固定到指定版本</option></select></div><p class="u-client-note">只切换现有版本指令的启用状态，不更改版本号，不下载快照。保存仅修改本次预览。</p>`:'<p class="u-client-note">当前 Lua 没有可切换的版本指令，不会新增或改写其他内容。</p>'}<div class="dialog-actions"><button class="btn" type="button" data-manager="close">取消</button><button class="btn primary" type="button" data-manager="save-mode" ${canChange?'':'disabled'}>保存模式</button></div>`;
+    return;
+  }
+  body.innerHTML=`<div class="u-manager-tools"><label class="search-field">${ico('search')}<input type="search" id="uManagerSearch" aria-label="${m.kind==='dlc'?'搜索 DLC 名称':'搜索 Mod 名称'}" placeholder="${m.kind==='dlc'?'搜索 DLC 名称':'搜索 Mod 名称'}" autocomplete="off"></label>${m.kind==='workshop'?'<select id="uWorkshopSort" aria-label="订阅时间排序"><option value="newest">最近订阅优先</option><option value="oldest">最早订阅优先</option></select>':''}</div><div class="u-manager-list" id="uManagerList" aria-label="项目列表"></div><div class="u-manager-footer"><p id="uManagerSummary" aria-live="polite"></p>${m.kind==='dlc'?'<button class="btn primary" type="button" data-manager="save-dlc" disabled>保存选择</button>':''}</div>`;
+  paintManagerRows();
+}
+function paintManagerRows({keepScroll=false}={}){
+  const m=manager,g=library.get(m.id),rows=managerRows(),root=$('uManagerList'),top=root.scrollTop;
+  const installedPath=x=>`D:\\Steam\\steamapps\\workshop\\content\\${m.id}\\${x.id}`;
+  root.innerHTML=rows.length?rows.map(x=>m.kind==='dlc'?
+    `<div class="u-manager-row">${managerThumb(x.art)}<span class="u-entry-name"><b>${esc(x.name)}</b><small>示例 DLC</small></span><label class="dlc-toggle"><input type="checkbox" data-dlc="${x.i}" aria-label="纳入 ${esc(x.name)}" ${m.draft[x.i]?'checked':''}> 纳入配置</label></div>`:
+    `<div class="u-manager-row" data-workshop-id="${x.id}">${managerThumb(x.art)}<span class="u-entry-name"><b>${esc(x.name)}</b><small>${esc(x.author)} · 订阅 ${dateLabel(x.subscribedAt)} · ${x.installed?'已安装':'未下载'}</small></span><button class="btn" data-manager="show-path" data-id="${x.id}" aria-expanded="${m.path===x.id}" type="button" ${x.installed?'':'disabled'}>${ico('folder')}文件位置</button>${m.path===x.id?`<div class="u-path-preview"><label for="uModPath">示例文件夹（离线预览不会打开资源管理器）</label><input id="uModPath" class="input-text" type="text" readonly value="${esc(installedPath(x))}"><button class="btn" data-manager="copy-path" type="button">复制路径</button></div>`:''}</div>`).join(''):
+    `<div class="u-manager-empty"><strong>${m.search?'没有匹配的项目':m.kind==='dlc'?'暂无示例 DLC':'没有创意工坊订阅样例'}</strong>${m.search?'<span>更换搜索词或清空筛选。</span>':m.kind==='workshop'?'<span>可在「传送门 2」体验订阅列表。</span>':''}</div>`;
+  if(keepScroll)root.scrollTop=top;
+  managerSummary(g,rows.length);
+}
+function managerSummary(g,len=managerRows().length){const m=manager;
+  if(m.kind==='dlc'){
+    $('uManagerSummary').textContent=`显示 ${len} / ${g.dlc.length} 项 · ${m.draft.filter(Boolean).length} 项纳入配置 · 真实数据尚未接入`;
+    $('uManagerBody').querySelector('[data-manager="save-dlc"]').disabled=!m.draft.some((x,i)=>x!==g.dlc[i].included);
+  }else $('uManagerSummary').textContent=`显示 ${len} / ${workshopSamples[m.id]?.length||0} 项 · 订阅时间、图片和路径均为离线示例`;
+}
+function closeOnBackdrop(dialog,topmost){
+  let downOutside=false;
+  const outside=e=>{const r=dialog.getBoundingClientRect();return e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom);};
+  dialog.addEventListener('pointerdown',e=>{downOutside=e.button===0&&topmost()&&outside(e);});
+  dialog.addEventListener('pointercancel',()=>{downOutside=false;});
+  dialog.addEventListener('click',e=>{const dismiss=downOutside&&topmost()&&outside(e);downOutside=false;if(dismiss){e.preventDefault();e.stopImmediatePropagation();dialog.close();}});
+}
+function bindUnifiedManagers(){
+  const dlg=$('uManager'),base=$('dialog'),root=$('uManagerBody');
+  closeOnBackdrop(base,()=>!dlg.open);closeOnBackdrop(dlg,()=>dlg.open);
+  $('uManagerClose').addEventListener('click',()=>dlg.close());
+  dlg.addEventListener('close',()=>{if(dlg.open)return;const old=manager;manager=null;delete dlg.dataset.kind;
+    if(!old||!base.open)return;
+    if(old.focus?.isConnected)old.focus.focus({preventScroll:true});
+    else $('inspector')?.querySelector(`[data-action="${{dlc:'manage-dlc',workshop:'manage-workshop','lua-mode':'switch-lua-mode'}[old.kind]}"]`)?.focus({preventScroll:true});});
+  base.addEventListener('close',()=>{if(!base.open&&dlg.open)dlg.close();});
+  root.addEventListener('input',e=>{if(e.target.id==='uManagerSearch'&&manager){manager.search=e.target.value;paintManagerRows();}});
+  root.addEventListener('change',e=>{
+    if(!manager)return;
+    if(e.target.id==='uWorkshopSort'){manager.sort=e.target.value;paintManagerRows();}
+    if(manager.kind==='dlc'&&e.target.matches('[data-dlc]')){const i=Number(e.target.dataset.dlc);manager.draft[i]=e.target.checked;managerSummary(library.get(manager.id));}
+  });
+  root.addEventListener('click',async e=>{
+    const target=e.target.closest('[data-manager]');if(!target||!manager)return;
+    const m=manager,g=library.get(m.id);
+    switch(target.dataset.manager){
+      case 'close':dlg.close();break;
+      case 'show-path':m.path=m.path===target.dataset.id?null:target.dataset.id;paintManagerRows({keepScroll:true});root.querySelector(`[data-id="${target.dataset.id}"]`)?.focus({preventScroll:true});break;
+      case 'copy-path':{const input=$('uModPath');if(!input)return;try{await navigator.clipboard.writeText(input.value);if(dlg.open&&manager===m)$('uManagerSummary').textContent='已复制示例路径。';}catch{if(dlg.open&&manager===m){input.focus();input.select();$('uManagerSummary').textContent='请按 Ctrl+C 复制所选路径。';}}break;}
+      case 'save-dlc':if(g){g.dlc.forEach((x,i)=>{x.included=m.draft[i];});dlg.close();unifiedInspectorDraw();event('ok',g.name,'示例 DLC 选择已保存。');}break;
+      case 'save-mode':if(g&&m.kind==='lua-mode'&&m.mode.active+m.mode.inactive>0){
+        if(exampleLua(g)!==m.original){notice('配置已变化，请重新打开版本模式。');dlg.close();break;}
+        const text=luaChangeMode(m.original,$('uLuaModeChoice').value);if(text!==m.original){saveLiveLua(m.id,text,()=>{if(manager===m&&dlg.open)dlg.close();});}else dlg.close();break;if(text!==m.original){g.lua=text;g.source='示例手动编辑';event('ok',g.name,'Lua 版本模式：'+luaModeLabel(luaMode(text))+'。快照未变化。');}dlg.close();unifiedInspectorDraw();}break;
+    }
+  });
+}
+function isClientDialog(d){return d?.kind==='client-downgrade'||d?.kind==='client-cleanup';}
+function paintClientSettings(){
+  const status=$('uClientState'), client=unifiedClient;
+  status.textContent=`当前：${client.current} · 自动更新${client.updatesBlocked?'已禁止':'已允许'} · 内核${model.kernel?'已注入':'未注入'}`;
+  for(const b of document.querySelectorAll('#uSettings [data-action="client-downgrade"], #uSettings [data-action="client-cleanup"]'))b.disabled=b.dataset.action==='client-cleanup'||Boolean(model.busy)||!live.health?.steam_ok||live.health?.steam_running||String(live.health?.client?.target?.version)!=='1779486452';
+}
+function clientRows(d){
+  const clean=d.kind==='client-cleanup',client=unifiedClient;
+  const check=()=>[[
+    '当前客户端',esc(client.current),clean?'保持当前版本，不回退客户端':esc(pinnedSteamVersion)
+  ],[
+    '自动更新',client.updatesBlocked?'已禁止':'已允许',clean?'恢复自动更新':'禁止自动更新'
+  ],[
+    '内核',model.kernel?'已注入':'未注入',clean?'解除 Unlock 的内核注入':'保持现有设置'
+  ],[
+    'Lua 配置',client.luaRemoved?'已移除示例配置':'保留现有配置',!clean||d.keepLua?'保留现有配置':'移除 Unlock 管理的 Lua'
+  ]];
+  return check();
+}
+function paintClientDialog({restore=null}={}){
+  const d=model.dialog;if(!isClientDialog(d))return;
+  const clean=d.kind==='client-cleanup';
+  $('dialogTitle').textContent=clean?'净化 Steam':'回退 Steam 客户端并禁止自动更新';
+  const summary=d.done?(clean?`净化完成：已解除示例内核注入并恢复自动更新；${d.keepLua?'Lua 已保留。':'已移除示例 Lua 配置。'}`:'回退完成：客户端已固定到目标版本，自动更新已禁止。'):d.running?'正在执行客户端操作…':'确认后会实际更改 Steam 客户端。请先完全退出 Steam。';
+  $('dialogBody').innerHTML=`${d.done?`<div class="u-env-note" role="status">${ico('check')} ${summary}</div>`:''}${table(d.done?['项目','当前状态']:['项目','当前','确认后'],d.done?clientRows(d).map(row=>row.slice(0,2)):clientRows(d))}${clean&&!d.done?`<label class="u-keep-lua"><input type="checkbox" id="uKeepLua" ${d.keepLua?'checked':''} ${d.running?'disabled':''}> 保留 Lua 配置</label>`:''}${!d.done?`<p class="u-client-note" role="status">${d.error?esc(d.error):summary}${clean&&!d.keepLua?' 取消保留后，确认净化会移除 Unlock 管理的 Lua 配置；库记录和快照不会被删除。':''}</p>`:''}<div class="dialog-actions">${btn(d.running||d.done?'关闭':'取消','close-dialog')}${d.done?'':btn(d.running?'正在处理…':clean?'确认净化':'确认回退并冻结','confirm-client-change',{primary:true,extra:d.running||model.busy?'disabled':''})}</div>`;
+  if(restore==='keep')$('uKeepLua')?.focus({preventScroll:true});
+}
+function updateKeepLua(e){
+  if(e.target.id!=='uKeepLua'||model.dialog?.kind!=='client-cleanup'||model.dialog.running)return;
+  model.dialog.keepLua=e.target.checked;paintClientDialog({restore:'keep'});
+}
+function confirmClientChange(){
+  const d=model.dialog;if(!isClientDialog(d)||d.running||d.done||model.busy)return;
+  const clean=d.kind==='client-cleanup',keepLua=d.keepLua;
+  d.running=true;paintClientDialog();$('closeDialog').focus({preventScroll:true});
+  work(clean?'净化 Steam':'回退 Steam 并禁止自动更新','Steam 客户端',()=>{
+    if(clean){
+      model.kernel=false;unifiedClient.updatesBlocked=false;
+      if(!keepLua){unifiedClient.luaRemoved=true;for(const g of library.values()){g.lua='';g.source='已移除示例 Lua';}}
+    }else{unifiedClient.current=pinnedSteamVersion;unifiedClient.updatesBlocked=true;}
+    d.running=false;d.done=true;renderSetup();paintEnvironment();paintClientSettings();
+    event('ok','Steam 客户端',clean?'已净化示例 Steam，恢复自动更新；'+(keepLua?'已保留 Lua。':'已移除示例 Lua。'):'已回退示例 Steam 至 2026 年 5 月版本，并禁止自动更新。');
+  });
+}
+
+'use strict';
+const $ = id => document.getElementById(id);
+const shelfLayout=document.documentElement.classList?.contains('shelf-layout')??false;
+/* lucide-static v0.468.0. See lucide-LICENSE.txt.
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+*/
+const paths = {
+  "gamepad": "<line x1=\"6\" x2=\"10\" y1=\"11\" y2=\"11\" /><line x1=\"8\" x2=\"8\" y1=\"9\" y2=\"13\" /><line x1=\"15\" x2=\"15.01\" y1=\"12\" y2=\"12\" /><line x1=\"18\" x2=\"18.01\" y1=\"10\" y2=\"10\" /><path d=\"M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z\" />",
+  "plus": "<path d=\"M5 12h14\" /><path d=\"M12 5v14\" />",
+  "import": "<path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /><polyline points=\"7 10 12 15 17 10\" /><line x1=\"12\" x2=\"12\" y1=\"15\" y2=\"3\" />",
+  "refresh": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /><path d=\"M21 3v5h-5\" /><path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /><path d=\"M8 16H3v5\" />",
+  "settings": "<path d=\"M20 7h-9\" /><path d=\"M14 17H5\" /><circle cx=\"17\" cy=\"17\" r=\"3\" /><circle cx=\"7\" cy=\"7\" r=\"3\" />",
+  "compare": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M3 9h18\" /><path d=\"M9 21V9\" />",
+  "split": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /><path d=\"M9 3v18\" />",
+  "grid": "<path d=\"M12 3v18\" /><path d=\"M3 12h18\" /><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\" />",
+  "search": "<circle cx=\"11\" cy=\"11\" r=\"8\" /><path d=\"m21 21-4.3-4.3\" />",
+  "down": "<path d=\"m6 9 6 6 6-6\" />",
+  "up": "<path d=\"m18 15-6-6-6 6\" />",
+  "activity": "<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\" />",
+  "close": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />",
+  "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><polyline points=\"12 6 12 12 16.5 12\" />",
+  "warning": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /><path d=\"M12 9v4\" /><path d=\"M12 17h.01\" />",
+  "check": "<path d=\"M20 6 9 17l-5-5\" />",
+  "minus": "<path d=\"M5 12h14\" />",
+  "box": "<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\" /><path d=\"M12 22V12\" /><path d=\"m3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7\" /><path d=\"m7.5 4.27 9 5.15\" />",
+  "list": "<path d=\"M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4\" /><path d=\"M14 2v4a2 2 0 0 0 2 2h4\" /><path d=\"m5 12-3 3 3 3\" /><path d=\"m9 18 3-3-3-3\" />",
+  "info": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 16v-4\" /><path d=\"M12 8h.01\" />",
+  "play": "<path d=\"m9 18 6-6-6-6\" />",
+  "external": "<path d=\"M15 3h6v6\" /><path d=\"M10 14 21 3\" /><path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\" />",
+  "terminal": "<polyline points=\"4 17 10 11 4 5\" /><line x1=\"12\" x2=\"20\" y1=\"19\" y2=\"19\" />",
+  "prev": "<path d=\"m15 18-6-6 6-6\" />",
+  "next": "<path d=\"m9 18 6-6-6-6\" />",
+  "loader": "<path d=\"M21 12a9 9 0 1 1-6.219-8.56\" />",
+  "error": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"12\" /><line x1=\"12\" x2=\"12.01\" y1=\"16\" y2=\"16\" />",
+  "folder": "<path d=\"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2\" />"
+};
+const ico = name => '<svg class="svg lucide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||'')+'</svg>';
+
+const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const btn=(text,action,{icon='',primary=false,extra=''}={})=>`<button type="button" class="btn${primary?' primary':''}" data-action="${action}" ${extra}>${icon?ico(icon):''}${text}</button>`;
+const tag=(label,tone='neutral')=>`<span class="status ${tone}">${esc(label)}</span>`;
+const mini=g=>`<span class="thumb">${gameArt(g,true)}</span>`;
+const checkText={update:'Hub 有较新快照，核对后可更新。',missing:'Hub 暂无所需版本。可以查社区，或用本地 Lua 替换。',current:'本地不早于 Hub 返回的版本。'};
+let returnFocus, noticeTimer, generation=0;
+function notice(text){$('message').textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('message').textContent='',4400);}
+function event(kind,game,text){events.push({kind,game,text,time:now()});if(events.length>300)events.shift();renderMonitor();if(kind!=='info')notice(text);}
+function table(head,rows){return `<div class="table-wrap"><table class="table"><thead><tr>${head.map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
+function renderSetup(){
+  const done=ready(), e=$('setupStrip');
+  e.dataset.ready=String(done);$('monitor').dataset.ready=String(done);
+  e.innerHTML=`<strong class="setup-title">${done?'环境就绪':'首次配置 · '+setupDone()+'/3'}</strong><div class="setup-pills"><button class="setup-pill" data-action="setup" type="button"><i class="setup-dot ${model.steam?'ok':'bad'}"></i> Steam 路径 · ${model.steam?'已检测':'未检测'}</button><button class="setup-pill" data-action="setup" type="button"><i class="setup-dot ${model.kernel?'ok':''}"></i> 内核 · ${model.kernel?'就绪':'待注入'}</button><button class="setup-pill" data-action="key" type="button"><i class="setup-dot ${canHub()?'ok':['expired','error'].includes(model.key)?'bad':''}"></i> Hub Key · ${keyText()}</button></div><button class="flat" data-action="setup" type="button" id="setupAction">${done?'检查环境':'继续配置'} ${ico('play')}</button>`;
+}
+function renderList(){refreshGameCards();}
+function renderInspector(){unifiedInspectorDraw();}
+function pick(id){unifiedPick(id);}
+function showMonitor(open){model.dock=open;$('dock').hidden=!open;$('openDock').setAttribute('aria-expanded',String(open));$('monitor').setAttribute('aria-expanded',String(open));$('dockArrow').innerHTML=ico(open?'down':'up');syncLogGrip();renderMonitor();}
+async function work(label,subject,run){
+  if(model.busy){notice('有任务正在处理，请稍候。');return;}
+  model.busy={label,subject};renderInspector();event('info',subject,'开始：'+label+'。');notice(label+'…');
+  try{await new Promise(r=>setTimeout(r,560));run();}
+  finally{model.busy=null;renderInspector();if(model.dialog?.kind==='add-games')paintSearchModal();paintClientSettings();if(isClientDialog(model.dialog))paintClientDialog();renderMonitor();}
+}
+function open(kind,data={}){
+  const dlg=$('dialog');if(!dlg.open)returnFocus=document.activeElement;
+  model.dialog={kind,...data};dlg.dataset.kind=kind;generation++;renderDialog();
+  if(!dlg.open)dlg.showModal();
+  const first=kind==='add-games'?$('searchGame'):kind==='settings'?$('themeSetting'):kind==='lua'?$('luaText'):kind==='key'?$('keyScenario'):kind==='search'?$('dialogBody').querySelector('[data-action="pick-search"]'):null;
+  (first||$('closeDialog')).focus({preventScroll:true});
+}
+const envRow=(title,label,tone,desc,controls='')=>`<div class="env-row"><div><b>${title}</b>${tag(label,tone)}<p>${desc}</p></div><div class="flow-actions">${controls}</div></div>`;
+function renderDialog(){
+  const d=model.dialog, g=d.id?library.get(d.id):null;let title='',html='';if(uModalContent(d))return;
+  switch(d.kind){
+    case 'about': title='关于 Steam Unlock';html=aboutContent();break;
+    case 'settings': title='设置';html=settingsContent();break;
+    case 'clear-log': title='清空输出日志';html=`<p>将清空本次会话的全部 ${events.length} 条历史日志，包括当前未显示的条目。正在运行的任务不会停止。</p><div class="dialog-actions">${btn('取消','close-dialog')}${btn('确认清空','confirm-clear-log',{primary:true})}</div>`;break;
+    case 'setup':
+      title=ready()?'环境状态':'首次配置 · '+setupDone()+'/3';
+      html=`<p>先确认 Steam 路径，再处理内核与 Hub Key。以下按钮只改变演示状态。</p><div class="wizard">
+      ${envRow('1. Steam 路径',model.steam?'已检测':'未检测',model.steam?'ok':'warn','离线样例 · 不读取真实 Steam 目录。',btn('重新检测','detect-steam'))}
+      ${envRow('2. 内核',model.kernel?'就绪':'待注入',model.kernel?'ok':'warn',model.kernel?'示例内核检测通过。':'首次使用需完成内核步骤。',btn(model.kernel?'重新检查':'模拟注入','kernel',{primary:!model.kernel}))}
+      ${envRow('3. ManifestHub Key',keyText(),canHub()?'ok':model.key==='unset'?'warn':'bad','Hub 路径需要有效 Key；社区候选不依赖 Hub Key。',btn(canHub()?'重新验证':'设置 / 验证','key',{primary:model.kernel&&!canHub()}))}</div><div class="dialog-actions">${btn('查看输出日志','monitor')}${model.search?btn('返回添加','resume-search',{primary:ready()}):''}</div>`;
+      break;
+    case 'key':
+      title='验证 ManifestHub Key';
+      html=`<p>当前：${keyText()}。此预览不输入、不保存真实 Key；选择一种结果即可演示验证。</p><div class="setting-row"><label for="keyScenario">模拟结果</label><select id="keyScenario"${d.checking?' disabled':''}><option value="valid">验证通过</option><option value="expired">Key 已过期</option><option value="error">验证失败</option></select></div><p id="keyResult" role="status">${d.checking?'正在验证…':d.feedback||''}</p><div class="dialog-actions">${btn(u.detailId?'返回游戏详情':'查看环境',u.detailId?'back-game':'setup')}${btn('模拟验证','validate-key',{primary:true,extra:d.checking?'disabled':''})}</div>`;
+      break;
+    case 'snapshot':
+      title='更新快照 · '+g.name;
+      html=d.plan?`<p>预检完成。确认后才会替换模拟快照。</p>${table(['项目','当前','拟替换'],[['快照',snapshotLabel(d.plan.from),snapshotLabel(d.plan.to)],['来源',esc(g.source),d.plan.source==='hub'?'ManifestHub（模拟）':'社区候选（模拟）']])}<div class="dialog-actions">${btn('取消','close-dialog')}${btn('确认更新快照','apply-snapshot',{primary:true})}</div>`:`<div class="next-hint">${g.checked==='missing'?'Hub 没有比本地更新的所需快照。本地配置未变更。':'未发现比本地更新的 Hub 快照。本地配置未变更。'}</div>${table(['对象','版本'],[['本地',snapshotLabel(g.local)],['Hub 返回',snapshotLabel(g.hub)]])}<div class="dialog-actions">${btn('替换本地 Lua','replace')}${btn('查社区候选','community',{primary:true})}</div>`;
+      break;
+    case 'community':
+      title='社区候选 · '+g.name;
+      html=`<p>只显示当前 App ID ${g.id} 的离线示例。查询不依赖 Hub Key。</p>${g.id==='1145350'&&g.local<42?`${table(['示例来源','内容','状态'],[['社区候选 A','Lua + 快照 '+snapshotLabel(42),tag('候选可预检','ok')],['社区候选 B','—',tag('未找到','neutral')]])}<div class="dialog-actions">${btn('预检并比较','community-preview',{primary:true})}</div>`:`<div class="next-hint">没有找到适用的较新示例。已有文件时，可以从当前游戏的「替换 Lua」继续。</div><div class="dialog-actions">${btn('替换 Lua','replace',{primary:true})}</div>`}`;
+      break;
+    case 'lua':
+      title='编辑 Lua · '+g.name;
+      html=`<p>保存会写入该游戏的本地 Lua。写入前由服务备份。</p>${sourceBox(g)}<label for="luaText">当前配置文本</label><textarea id="luaText" rows="8" spellcheck="false">${esc(exampleLua(g))}</textarea><div class="dialog-actions">${btn('取消','close-dialog')}${btn('保存编辑','save-lua',{primary:true})}</div>`;
+      break;
+    case 'replace':
+      title='替换 Lua · '+g.name;
+      html=d.preview?`<div class="next-hint">已生成文本预览。确认后仍会由本地服务预检。仅替换 Lua，<strong>不会更新快照</strong>。</div><p>目标 App ID：${g.id} · 快照保持 ${snapshotLabel(g.local)}</p><pre class="diff">${esc(d.text)}</pre><div class="dialog-actions">${btn('返回修改','replace-back')}${btn('确认替换 Lua','apply-lua',{primary:true})}</div>`:`<p>粘贴文本，或选取已下载的 .lua 文件。文件不会执行。确认后服务会校验目标和配置，再备份并替换。</p>${sourceBox(g)}<input id="luaFile" class="file-pick" type="file" accept=".lua" aria-label="选择本地 Lua 文件"><label for="replacement">替换内容</label><textarea id="replacement" rows="6" spellcheck="false">${esc(d.text||'')}</textarea><p id="replaceHint" role="status"></p><div class="dialog-actions">${btn('填入示例','sample-lua')}${btn('预检替换','preview-lua',{primary:true})}</div>`;
+      break;
+  }
+  $('dialogTitle').textContent=title;$('dialogBody').innerHTML=(u.detailId?'<button type="button" class="flat u-sub-back" data-action="back-game">'+ico('prev')+'返回游戏详情</button>':'')+html;
+  if(d.kind==='key'&&d.value)$('keyScenario').value=d.value;
+}
+function checkHub(g){
+  if(!g)return;
+  if(!canHub()){event('warn',g.name,'Hub 检查被阻止：Key '+keyText()+'。');open('key');return;}
+  const start=generation;
+  work('检查 Hub 快照',g.name,()=>{const state=checkSnapshot(g);renderInspector();if(state==='blocked'){event('warn',g.name,'检查期间 Hub Key 状态已变化。');return;}event(state==='missing'?'warn':'ok',g.name,checkText[state]);if(generation===start&&model.id===g.id)open('snapshot',{id:g.id,plan:proposeSnapshot(g,'hub')});});
+}
+function action(name,button){
+  const d=model.dialog;const id=d?.id||model.id,g=library.get(id);
+  if(liveAction(name,button)||uAction(name,button))return;
+  switch(name){
+    case 'settings':case 'about':open(name);break;
+    case 'source-defaults':for(const [i,item] of defaultSources.entries()){$('sourceName'+i).value=item.name;$('sourceUrl'+i).value=item.url;}$('settingsError').textContent='已填入默认来源，保存后生效。';break;
+    case 'export-log':exportLogs();break;
+    case 'clear-log':if(events.length)open('clear-log');break;
+    case 'confirm-clear-log':events.length=0;renderMonitor();$('dialog').close();notice('已清空本次会话日志。');break;
+    case 'setup':open('setup');break;
+    case 'key':open('key');break;
+    case 'resume-search':if(model.search)open('search');break;
+    case 'close-dialog':$('dialog').close();break;
+    case 'monitor':if($('dialog').open)$('dialog').close();showMonitor(true);$('openDock').focus();break;
+    case 'detect-steam':model.steam=true;event('ok','Steam 环境','已重新检测示例路径。');renderSetup();open('setup');break;
+    case 'kernel':model.kernel=true;event('ok','内核','示例内核状态已就绪，未操作真实 Steam。');renderSetup();open('setup');break;
+    case 'validate-key': {
+      if(model.busy){notice('已有任务在运行。');break;}
+      const value=$('keyScenario').value, current=d;d.value=value;d.checking=true;renderDialog();$('closeDialog').focus();
+      work('验证 Hub Key','ManifestHub',()=>{model.key=value;const plain='模拟验证结果：'+keyText()+'。';event(canHub()?'ok':'warn','ManifestHub',plain);renderSetup();paintEnvironment();if(model.dialog===current){d.checking=false;d.feedback=plain;renderDialog();$('dialogBody').querySelector('[data-action="setup"]').focus();}});break;
+    }
+    case 'check-hub':checkHub(g);break;
+    case 'community':case 'lua':case 'replace':if(g)open(name,{id:g.id});break;
+    case 'community-preview':{const plan=proposeSnapshot(g,'community');if(plan)open('snapshot',{id:g.id,plan});break;}
+    case 'apply-snapshot':if(applySnapshot(d.plan)){uAction('detail-done');event('ok',g.name,'模拟快照已更新为 '+snapshotLabel(g.local)+'。');}else{event('warn',g.name,'条件已变化，请重新预检。');uAction('detail-done');}break;
+    case 'save-lua':g.lua=$('luaText').value;g.source='示例手动编辑';uAction('detail-done');event('ok',g.name,'Lua 示例编辑已保存；快照未改变。');break;
+    case 'sample-lua':$('replacement').value='-- 离线示例替换文本\n-- 目标 App ID：'+g.id;$('replacement').focus();break;
+    case 'preview-lua':{const text=$('replacement').value;if(!text.trim()){$('replaceHint').textContent='请先填入替换内容。';break;}open('replace',{id:g.id,text,preview:true});break;}
+    case 'replace-back':open('replace',{id:g.id,text:d.text});break;
+    case 'apply-lua':g.lua=d.text;g.source='示例替换';uAction('detail-done');event('ok',g.name,'示例 Lua 已替换；快照未改变。');break;
+  }
+}
+$('monitor').addEventListener('click',()=>showMonitor(!model.dock));
+$('openDock').addEventListener('click',()=>showMonitor(!model.dock));
+$('closeDock').addEventListener('click',()=>{showMonitor(false);$('openDock').focus();});
+$('closeDialog').addEventListener('click',()=>$('dialog').close());
+$('dialog').addEventListener('close',()=>{if($('dialog').open)return;model.dialog=null;generation++;delete $('dialog').dataset.kind;if(unifiedModalClosed())return;if(returnFocus?.isConnected&&!returnFocus.closest('[hidden]'))returnFocus.focus({preventScroll:true});});
+document.addEventListener('click',e=>{const target=e.target.closest('[data-action],[data-game]');if(!target)return;if(target.dataset.game){pick(target.dataset.game);}else action(target.dataset.action,target);});
+document.querySelectorAll('[data-icon]').forEach(e=>e.innerHTML=ico(e.dataset.icon));
+'use strict';
+// Loaded only by the real workbench. No sample records or simulated mutations.
+const live={health:null,loading:true,error:''};
+async function liveApi(path,body){
+  const response=await fetch('/api/'+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const data=await response.json();if(!response.ok||data?.error||data?.ok===false)throw new Error(data?.error||data?.msg||data?.steps?.join('；')||`请求失败（${response.status}）`);return data;
+}
+function localCover(path,id){return path===`/api/cover/${id}.jpg`?path:'';}
+function liveGame(row){const id=String(row.appid||'');return {id,name:row.name||'App ID '+id,cover:'',image:localCover(row.cover,id),aliases:'',installed:!!row.installed,local:null,liveAttention:!!row.attention,updated:Number(row.mtime)||0,buildid:String(row.buildid||''),manifests:Number(row.manifests)||0,source:row.lua?'本地配置':'无 Lua 配置',note:String(row.status_note||''),dlc:[],lua:null,serverMode:row.mode};}
+async function liveLibrary(){
+  const rows=await liveApi('list');if(!Array.isArray(rows))throw Error('游戏库数据异常');const next=new Map();
+  for(const r of rows){const g=liveGame(r);if(/^[1-9]\d{0,9}$/.test(g.id))next.set(g.id,g);}
+  library.clear();for(const [id,g] of next)library.set(id,g);live.loading=false;live.error='';refreshGameCards();
+}
+async function liveHealth(){const h=await liveApi('health');live.health=h;model.steam=h.steam_ok===true;model.kernel=h.kernel?.ready===true;model.key=h.key?.valid===true?'valid':h.key?.has_key?'error':'unset';
+  unifiedClient.current=h.client?.current_built||h.client?.current||'未检测到版本';unifiedClient.updatesBlocked=h.kernel?.cfg===true;
+  renderSetup();paintEnvironment();paintClientSettings();renderInspector();if(model.dialog?.kind==='add-games')paintSearchModal();}
+async function startLive(){
+  const checks=await Promise.allSettled([liveLibrary(),liveHealth()]);
+  for(const [i,result] of checks.entries())if(result.status==='rejected'){
+    if(i===0){live.loading=false;live.error=result.reason.message;refreshGameCards();}
+    event('error',i===0?'游戏库':'Steam 环境',result.reason.message);
+  }
+}
+function liveStep(label,subject,fn){
+  if(model.busy){notice('已有任务正在处理。');return;}
+  model.busy={label,subject};event('info',subject,'开始：'+label);renderInspector();paintClientSettings();
+  Promise.resolve().then(fn).catch(err=>event('error',subject,err.message)).finally(()=>{
+    model.busy=null;renderInspector();paintClientSettings();renderMonitor();
+    if(model.dialog?.kind==='add-games')paintSearchModal();
+    if(model.dialog?.kind==='key-live')paintLiveKey();
+    if(isClientDialog(model.dialog))paintClientDialog();
+  });
+}
+async function liveJob(path,payload){
+  const ticket=await liveApi(path,payload);if(!/^[a-f0-9]{12}$/i.test(String(ticket.job)))throw Error('后台未返回有效任务编号。');
+  let cursor=0,failures=0;const until=Date.now()+20*60*1000;
+  while(Date.now()<until){
+    await new Promise(resolve=>setTimeout(resolve,800));let row;
+    try{row=await liveApi('job?id='+encodeURIComponent(ticket.job));failures=0;}
+    catch(error){if(++failures>=3)throw Error('无法读取后台任务。任务可能仍在运行，请先检查再重试。');continue;}
+    const log=Array.isArray(row.log)?row.log:[];for(const text of log.slice(cursor))event('info',model.busy.subject,String(text));cursor=log.length;
+    if(row.state==='running')continue;
+    if(row.state!=='done'&&row.state!=='partial')throw Error(row.error||'后台任务未完成。');return row;
+  }throw Error('等待超时，后台任务可能仍在运行。');
+}
+async function runLiveSearch(form){
+  if(u.search?.adding)return;const term=form.querySelector('input').value,request=validateSearchInput(term),s={...defaultSearch(),term};u.search=s;
+  if(request.error){s.error=request.error;paintSearchModal({restore:'query'});return;}
+  s.loading=true;s.request=request;paintSearchModal({restore:'query'});
+  try{const r=await liveApi('search?q='+encodeURIComponent(request.query));if(!Array.isArray(r.results))throw Error('商店搜索结果格式异常。');
+    const seen=new Set();s.rows=r.results.flatMap(g=>{const id=String(g.appid??''),name=typeof g.name==='string'?g.name.trim():'';
+      if(!/^[1-9]\d{0,9}$/.test(id)||Number(id)>4294967295||!name||seen.has(id)||(request.id&&request.id!==id))return [];
+      seen.add(id);return [{id,name,verified:name!=='App ID '+id}];});
+  }catch(err){s.error=err.message;}
+  finally{s.loading=false;if(u.search===s&&model.dialog?.kind==='add-games')paintSearchModal({restore:document.activeElement?.id==='searchGame'?'query':null});}
+}
+function paintLiveKey(){
+  $('dialogTitle').textContent='ManifestHub Key';$('dialogBody').innerHTML=`<p class="u-client-note">当前状态：${keyText()}。Key 仅保存到本地服务。</p><form id="uLiveKeyForm"><label for="uRealKey">API Key</label><input type="password" id="uRealKey" class="input-text" required maxlength="76" pattern="[0-9a-fA-F]{76}" autocomplete="off" ${model.busy?'disabled':''}><div class="dialog-actions"><button class="btn primary" type="submit" ${model.busy?'disabled':''}>验证并保存</button></div></form>`;}
+function liveFolderForm(){
+  $('dialogTitle').textContent='设置 Steam 目录';$('dialogBody').innerHTML=`<form id="uLivePathForm"><label for="uRealPath">包含 steam.exe 的安装文件夹</label><input class="input-text" type="text" id="uRealPath" required value="${esc(live.health?.steam_dir||'')}"><div class="dialog-actions"><button class="btn primary" type="submit">保存目录</button></div></form>`;}
+function liveAction(name,b){
+  if(name==='live-reload'){live.loading=true;live.error='';refreshGameCards();startLive();return true;}
+  if(name==='key'){open('key-live');return true;}
+  if(name==='detect-steam'){open('path-live');return true;}
+  if(name==='kernel'){
+    const h=live.health;if(!h?.steam_ok){notice('先选择有效的 Steam 安装目录。');return true;}
+    open('kernel-live');return true;
+  }
+  if(name==='install-live-kernel'){liveStep('安装或修复内核','Steam 环境',async()=>{const r=await liveApi('install-kernel',{write_cfg:false,close_steam:false});for(const line of r.steps||[])event('info','Steam 环境',line);await liveHealth();if(model.dialog?.kind==='kernel-live')$('dialog').close();event('ok','Steam 环境','内核状态已刷新。');});return true;}
+  if(name==='add-selected'){
+    const s=u.search,g=s?.rows.find(x=>x.id===s.picked);if(!g||s.adding||s.loading)return true;
+    if(library.has(g.id)){uGo('lib',{focus:false});unifiedPick(g.id);return true;}
+    if(!ready()||model.busy||!g.verified)return true;
+    s.adding=true;paintSearchModal();liveStep('准备游戏',g.name,async()=>{try{const result=await liveJob('unlock',{target:g.id});await liveLibrary();s.finished=true;if(library.has(g.id)&&model.dialog?.kind==='add-games'&&u.search===s){uGo('lib',{focus:false});unifiedPick(g.id);}event(result.state==='partial'?'warn':'ok',g.name,result.state==='partial'?'部分内容未准备，请查看日志。':'游戏准备任务已完成。');}finally{s.adding=false;}});return true;
+  }
+  if(name==='check-hub'){
+    const g=library.get(u.detailId);if(!g)return true;
+    open('hub-live',{id:g.id});return true;
+  }
+  if(name==='confirm-live-hub'){
+    const g=library.get(model.dialog?.id);if(!g||!canHub()||model.busy)return true;
+    liveStep('更新游戏配置',g.name,async()=>{const job=await liveJob('unlock',{target:g.id});await liveLibrary();if(model.dialog?.kind==='hub-live'&&u.detailId===g.id)open('detail',{id:g.id});event(job.state==='done'?'ok':'warn',g.name,job.state==='done'?'更新任务已完成。':'更新不完整，请查看日志。');});return true;
+  }
+  if(['lua','switch-lua-mode'].includes(name)){
+    const id=u.detailId,g=library.get(id);if(!g)return true;
+    const trigger=b,rev=generation;
+    liveStep('读取 Lua',g.name,async()=>{const x=await liveApi('lua-read?appid='+id);if(generation!==rev||u.detailId!==id||!$('dialog').open)return;
+      g.lua=x.text;g.expectedLua=x.text;if(name==='lua')open('lua',{id});else showManager('lua-mode',trigger);});return true;
+  }
+  if(name==='save-lua'){saveLiveLua(model.dialog?.id,$('luaText').value);return true;}
+  if(name==='apply-lua'){
+    const d=model.dialog;if(!d?.preview||!d.id)return true;
+    liveStep('检查并替换 Lua',library.get(d.id)?.name||'Lua',async()=>{
+      const bytes=new TextEncoder().encode(d.text);let raw='';for(let i=0;i<bytes.length;i+=8192)raw+=String.fromCharCode(...bytes.subarray(i,i+8192));
+      const plan=await liveApi('package/preview',{appid:d.id,data:btoa(raw),filename:d.id+'.lua'});
+      if(!plan.token)throw Error('预检没有返回可应用的结果。');
+      if(model.dialog!==d)throw Error('窗口已关闭，未应用预检结果。');
+      const res=await liveApi('package/apply',{token:plan.token,replace:true});await liveLibrary();if(model.dialog===d&&u.detailId===d.id)open('detail',{id:d.id});event('ok','Lua',res.message||'配置已替换。');
+    });return true;
+  }
+  if(name==='client-cleanup'){notice('净化尚未接入真实客户端。');return true;}
+  if(name==='confirm-client-change'){
+    const d=model.dialog;if(d?.kind!=='client-downgrade'||d.running||d.done||model.busy)return true;
+    d.error='';d.running=true;paintClientDialog();liveStep('回退 Steam 客户端','Steam 客户端',async()=>{try{const job=await liveJob('client-downgrade',{});await liveHealth();d.done=job.state==='done';event(d.done?'ok':'warn','Steam 客户端',d.done?'已回退并禁止自动更新。':job.error||'回退后未能禁止自动更新。');if(!d.done)d.error=job.error||'客户端已覆盖，但没有成功冻结。';}catch(error){d.error=error.message;try{await liveHealth();}catch{}throw error;}finally{d.running=false;}});return true;
+  }
+  return false;
+}
+function saveLiveLua(id,text,onSuccess){
+  const g=library.get(id);if(!g)return;const expected=g.expectedLua;const rev=generation;
+  liveStep('保存 Lua',g.name,async()=>{const r=await liveApi('lua-write',{appid:id,text,expected});await liveLibrary();onSuccess?.();if(generation===rev&&model.dialog?.kind==='lua'&&u.detailId===id)open('detail',{id});event('ok',g.name,r.message||'Lua 已保存。');});
+}
+function bindLiveForms(){
+  $('dialogBody').addEventListener('submit',e=>{if(!['uLiveKeyForm','uLivePathForm'].includes(e.target.id))return;e.preventDefault();const key=e.target.id==='uLiveKeyForm',dialog=model.dialog,value=$(key?'uRealKey':'uRealPath').value;
+    liveStep(key?'验证 Key':'保存目录','Steam 环境',async()=>{await liveApi(key?'key':'steam-dir',key?{apikey:value}:{steam_dir:value});await Promise.all([liveHealth(),key?Promise.resolve():liveLibrary()]);if(model.dialog===dialog)$('dialog').close();event('ok','Steam 环境',key?'Key 已验证并保存。':'Steam 目录已保存。');});
+  });
+}
+
+model.steam=false;model.kernel=false;bindProduct();bindUnified();bindLiveForms();renderSetup();uGo('lib',{focus:false});showMonitor(false);startLive();
+
+</script></body></html>

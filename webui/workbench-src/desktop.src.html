@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Steam Unlock · 桌面工作区</title>
+<!--STYLE-->
+</head>
+<body>
+<div class="app" id="app">
+  <header class="command-bar">
+    <div class="brand"><span class="mark brand-emblem" aria-hidden="true"><svg viewBox="0 0 32 32" fill="none"><path d="M7 19l11-12h6L13 19H7Zm1 6 11-12h6L14 25H8Z" fill="currentColor"/></svg></span><div><b>Steam Unlock</b><small>游戏维护工作台</small></div></div>
+    <form id="globalSearch" class="global-search"><label class="search-field"><span data-icon="search"></span><input id="searchGame" type="search" aria-label="搜索并添加游戏" placeholder="搜索游戏名称、商店链接或 App ID" autocomplete="off" required><kbd>Ctrl K</kbd></label><button class="btn primary" type="submit"><span data-icon="plus"></span> 搜索添加</button></form>
+    <div class="tray"><button id="monitor" class="command status-command" type="button" aria-controls="dock" aria-expanded="false"><span data-icon="activity"></span><b>状态</b><i aria-hidden="true"></i></button><button class="icon-button" id="settingsButton" type="button" data-action="settings" data-icon="settings" title="设置：主题与 Lua 来源" aria-label="设置：主题与 Lua 来源"></button><button class="icon-button" type="button" data-action="about" data-icon="info" title="关于 Steam Unlock" aria-label="关于 Steam Unlock"></button></div>
+  </header>
+  <section class="setup-strip" id="setupStrip" aria-label="首次配置和状态"></section>
+  <div class="workbench" id="workbench">
+    <aside class="library" aria-label="已添加的游戏">
+      <div class="library-header"><div class="library-title"><h1>游戏库</h1><span id="libraryTotal" class="library-total" aria-label="已添加数量"></span></div><label class="library-search"><span data-icon="search"></span><input type="search" id="librarySearch" placeholder="查找已添加的游戏" aria-label="查找已添加的游戏" autocomplete="off"></label></div>
+      <div class="game-list" id="gameList" role="listbox" aria-label="已添加的游戏" tabindex="0"></div>
+      <div class="library-footer"><span id="visibleCount"></span><span class="library-shortcut"><kbd>↑</kbd> <kbd>↓</kbd></span></div>
+    </aside>
+    <div class="splitter" id="splitter" role="separator" aria-label="调整游戏列表宽度" aria-orientation="vertical" aria-valuemin="175" aria-valuemax="350" aria-valuenow="236" tabindex="0"></div>
+    <main class="main" id="main" aria-label="所选游戏的管理工作区"><div id="inspector"></div></main>
+  </div>
+  <section class="dock console" id="dock" aria-label="输出日志" hidden>
+    <div class="dock-head"><span data-icon="terminal"></span><strong>输出日志</strong><span id="logCount" class="log-count" aria-live="polite"></span><button class="icon-button" id="closeDock" type="button" title="收起日志" aria-label="收起日志" data-icon="down"></button></div>
+    <div class="log-toolbar" role="group" aria-label="日志操作">
+      <label class="search-field log-search"><span data-icon="search"></span><input id="logQuery" type="search" placeholder="搜索日志" aria-label="搜索日志"></label>
+      <select id="logLevel" aria-label="日志级别"><option value="all">全部级别</option><option value="info">信息</option><option value="warn">警告</option><option value="error">错误</option></select>
+      <label class="follow"><input type="checkbox" id="logFollow" checked> 跟随最新</label>
+      <button type="button" class="flat" data-action="export-log"><span data-icon="import"></span> 导出 TXT</button><button type="button" class="flat" data-action="clear-log" id="clearLog">清空</button>
+    </div>
+    <div class="dock-body log-output" id="dockBody" tabindex="0" aria-label="日志内容"></div>
+  </section>
+  <footer class="status-bar"><span class="environment"><i></i> 离线预览 <span>· 不操作 Steam</span></span><span class="status-message" id="message" role="status" aria-live="polite"></span><button class="flat dock-toggle" type="button" id="openDock" aria-controls="dock" aria-expanded="false" title="查看输出日志 (Ctrl+J)"><span data-icon="activity"></span><span id="dockLabel">输出日志</span><span data-icon="up" id="dockArrow"></span></button></footer>
+</div>
+<dialog id="dialog" aria-labelledby="dialogTitle"><header class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="icon-button" id="closeDialog" aria-label="关闭窗口" data-icon="close"></button></header><div class="dialog-body" id="dialogBody"></div></dialog>
+<!--SCRIPT-->
+</body>
+</html>

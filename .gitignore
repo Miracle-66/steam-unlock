@@ -54,3 +54,6 @@ _check/*.txt
 
 # ---- 测试报告产物 ----
 _check/report_*.json
+
+# 离线体验壳产物（与正式 dist 分离）
+/dist-preview/

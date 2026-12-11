@@ -71,6 +71,32 @@ def main():
     code, body = call("GET", "/", raw=True)
     check("首页 HTML", code == 200 and b"<!doctype html>" in body.lower(), code)
 
+    check("默认入口使用真实工作台", b"startLive();" in body and b"workbench" in body, code)
+    code, body = call("GET", "/legacy", raw=True)
+    check("旧版入口保留", code == 200 and b"/webui/workspace.js" in body, code)
+
+    with tempfile.TemporaryDirectory(prefix="su-downgrade-guard-") as client_dir,          patch.object(agent.engine, "STEAM_DIR", client_dir),          patch.object(agent.engine, "_looks_like_steam", return_value=True),          patch.object(agent, "steam_running", return_value=False),          patch.object(agent.steam_client, "target_info", return_value={"version": "1779486452"}):
+        cfg_path = os.path.join(client_dir, "steam.cfg")
+        with open(cfg_path, "w", encoding="utf-8") as cfg:
+            cfg.write("custom-setting=keep")
+        code, data = call("POST", "/api/client-downgrade", {})
+        with open(cfg_path, encoding="utf-8") as cfg:
+            check("保护自定义 steam.cfg", code == 400 and "自定义" in data.get("error", "") and cfg.read() == "custom-setting=keep", code)
+        with patch.object(agent, "steam_running", return_value=True):
+            code, data = call("POST", "/api/client-downgrade", {})
+            check("Steam 运行中禁止回退", code == 400 and "退出 Steam" in data.get("error", ""), code)
+        with open(cfg_path, "wb") as cfg:
+            cfg.write(agent.CFG_BODY.encode("utf-8"))
+        check("识别既有冻结配置", agent.check_update_config(client_dir) == (cfg_path, True))
+
+    with tempfile.TemporaryDirectory(prefix="su-lua-version-") as lua_dir,          patch.object(agent.engine, "LUA_DIR_OST", lua_dir),          patch.object(agent.engine, "STPLUGIN_DIR", os.path.join(lua_dir, "other")):
+        lua_path = os.path.join(lua_dir, "42.lua")
+        with open(lua_path, "wb") as lua:
+            lua.write(b'addappid(42)\nsetManifestid(123, "123")\n')
+        code, data = call("POST", "/api/lua-write", {"appid": "42", "expected": "stale", "text": "addappid(42)\n"})
+        with open(lua_path, "rb") as lua:
+            check("Lua 提交拒绝覆盖外部修改", code == 400 and b"setManifestid" in lua.read(), code)
+
     code, body = call("GET", "/webui/app.css", raw=True)
     check("静态 CSS", code == 200 and b":root" in body, code)
     code, body = call("GET", "/webui/app.js", raw=True)

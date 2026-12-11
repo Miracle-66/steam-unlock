@@ -4,7 +4,6 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const zlib = require('node:zlib');
-const {spawnSync} = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const files = new Map();
 const hash = (data) => crypto.createHash('sha256').update(data).digest('hex');
@@ -13,21 +12,34 @@ function add(name) {
   if (!fs.statSync(file).isFile()) throw new Error('Missing source file: '+name);
   files.set(name.replaceAll('\\','/'), fs.readFileSync(file));
 }
-for (const name of ['agent.py','app_web.py','archive_game.py','fill_dlc.py','steam_client.py','steam_manifest_cli.py','trainer_manager.py','watch_manifest.py','workshop_watch.py','library_packages.py','community_sources.py','build.bat','start.bat','download_manifest.bat','update_all.bat','SteamUnlock.spec','SteamUnlock.manifest','README.md','ARCHITECTURE.md','UPDATES.md','requirements-build.txt','.gitignore','.gitattributes']) add(name);
-for (const name of ['index.html','app.css','icons.js','app.js','workspace.js','preview.js','preview-packages.js']) add('webui/'+name);
-for (const name of ['check_build.py','build_release.py','package-source.cjs','build-preview.cjs']) add('scripts/'+name);
-for (const name of ['test_review.py','test_packages.py','test_sources.py','api_smoke.py','preview_smoke.cjs','preview_packages.cjs']) add('_check/'+name);
-function walk(dir) {
+for (const name of ['agent.py','app_web.py','archive_game.py','fill_dlc.py','steam_client.py','steam_manifest_cli.py','trainer_manager.py','watch_manifest.py','workshop_watch.py','library_packages.py','community_sources.py','build.bat','start.bat','download_manifest.bat','update_all.bat','SteamUnlock.spec','SteamUnlock.manifest','README.md','待办.md','ARCHITECTURE.md','UPDATES.md','requirements-build.txt','.gitignore','.gitattributes']) add(name);
+for (const name of ['index.html','app.css','icons.js','app.js','workspace.js','preview.js','preview-packages.js','workbench.html','workbench.live.js']) add('webui/'+name);
+for (const name of ['check_build.py','build_release.py','package-source.cjs','build-preview.cjs','build-workbench.cjs']) add('scripts/'+name);
+function walk(dir, accept, descend=()=>true) {
   for (const entry of fs.readdirSync(path.join(root,dir),{withFileTypes:true})) {
     const name = dir+'/'+entry.name;
-    if (entry.isDirectory()) walk(name);
-    else if (entry.isFile() && /\.(md|js|json|ico|png)$/.test(name)) add(name);
+    if (entry.isDirectory() && descend(name)) walk(name,accept,descend);
+    else if (entry.isFile() && accept(name)) add(name);
   }
 }
-walk('docs'); walk('extension');
-for (const name of ['agent.py','community_sources.py','library_packages.py','webui/workspace.js','build.bat']) if(!files.has(name)) throw new Error('Required source missing: '+name);
-const head = spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',windowsHide:true});
-files.set('SOURCE_PACKAGE.json',Buffer.from(JSON.stringify({format:'steam-unlock-source',version:1,created_utc:new Date().toISOString(),base_commit:head.status===0?head.stdout.trim():null,includes_working_tree_changes:true,entry:'agent.py',build:'build.bat',payload_included:false,exe_tested:false,docs:['UPDATES.md','docs/BUILD_WINDOWS.md','docs/STEAM_TERMS.md','docs/DEVELOPMENT_HANDOFF.md']},null,2)+'\n'));
+walk('docs', name=>/\.(md|png)$/i.test(name));
+walk('extension', name=>/\.(js|json|ico|png)$/i.test(name));
+walk('preview-shell', name=>/\.(cs|ps1|manifest|md|css|html|js)$/i.test(name),()=>false);
+walk('webui/workbench-src', name=>/\.(css|html|js|txt)$/i.test(name),()=>false);
+walk('_check', name=>/\.(py|cjs|ps1)$/i.test(name),()=>false);
+// Only these explicit, synthetic Steam fixtures; do not include test profiles or caches.
+walk('_check/fakesteam', name=>/^_check\/fakesteam\/(?:config\/(?:lua|stplug-in)\/\d+\.lua|steamapps\/appmanifest_\d+\.acf|depotcache\/\d+_\d+\.manifest)$/.test(name),
+  name=>/^(?:_check\/fakesteam\/config(?:\/(?:lua|stplug-in))?|_check\/fakesteam\/(?:steamapps|depotcache))$/.test(name));
+for (const name of ['agent.py','webui/workbench.html','webui/workbench.live.js','webui/workbench-src/unified.src.html','webui/workbench-src/lucide-LICENSE.txt','preview-shell/WindowChrome.cs','preview-shell/Preview.manifest','preview-shell/build.ps1','scripts/build-workbench.cjs','待办.md','build.bat']) {
+  if(!files.has(name)) throw new Error('Required source missing: '+name);
+}
+files.set('SOURCE_PACKAGE.json',Buffer.from(JSON.stringify({
+  format:'steam-unlock-source',version:2,created_utc:new Date().toISOString(),source:'local-filesystem',
+  entry:'agent.py',webui:'webui/workbench.html',legacy_route:'/legacy',build:'build.bat',
+  workbench_build:'scripts/build-workbench.cjs',offline_shell_build:'preview-shell/build.ps1',
+  payload_included:false,build_outputs_included:false,
+  docs:['README.md','待办.md','UPDATES.md','docs/BUILD_WINDOWS.md','docs/STEAM_TERMS.md','docs/DEVELOPMENT_HANDOFF.md']
+},null,2)+'\n'));
 files.set('SOURCE_FILES.sha256',Buffer.from([...files].sort(([a],[b])=>a.localeCompare(b)).map(([name,data])=>hash(data)+'  '+name).join('\n')+'\n'));
 function crc32(data) {let c=0xffffffff;for(const byte of data){c^=byte;for(let n=0;n<8;n++)c=(c>>>1)^((c&1)?0xedb88320:0);}return(c^0xffffffff)>>>0;}
 const chunks=[], central=[];let offset=0;

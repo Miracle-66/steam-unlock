@@ -825,7 +825,7 @@ def lua_read(appid):
             "files": [{"path": p, "mtime": os.path.getmtime(p)} for p in files]}
 
 
-def lua_write(appid, text):
+def lua_write(appid, text, expected=None):
     files = lua_files(appid)
     if not files:
         raise ValueError("没有找到 App ID %s 的 lua 文件" % appid)
@@ -849,6 +849,11 @@ def lua_write(appid, text):
     stamp = time.strftime("%Y%m%d-%H%M%S")
     written = []
     with library_packages.LOCK:
+        if expected is not None:
+            with open(files[0], "rb") as source:
+                current_text = source.read(LUA_MAX + 1).decode("utf-8-sig")
+            if current_text != expected:
+                raise ValueError("Lua 已在其他位置修改，请重新打开后再保存。")
         for path in files:
             with open(path, "rb") as f:
                 current = f.read()
@@ -899,6 +904,8 @@ def restart_steam():
 
 CLIENT_CACHE = os.path.join(engine.STATE_DIR, "client_pkgs")
 CLIENT_BACKUP = os.path.join(BASE_DIR, "backup")
+CLIENT_OPERATION_LOCK = threading.Lock()
+PINNED_CLIENT_VERSION = "1779486452"
 
 
 def client_status():
@@ -913,24 +920,68 @@ def client_status():
     }
 
 
-def start_client_restore():
+def start_client_restore(freeze_updates=False):
     """起一个后台任务拉取并覆盖目标版本的客户端包。返回 job id。"""
     jid = uuid.uuid4().hex[:12]
     job = {"id": jid, "appid": "", "kind": "client", "state": "running",
            "log": [], "summary": None, "error": None, "total": 0,
            "progress": {"done": 0}, "started": time.time(), "finished": None}
-    with JOBS_LOCK:
-        JOBS[jid] = job
-    threading.Thread(target=_run_client, args=(job,), daemon=True).start()
+    if not CLIENT_OPERATION_LOCK.acquire(blocking=False):
+        raise ValueError("已有 Steam 客户端操作正在运行。")
+    try:
+        root = engine.STEAM_DIR
+        if freeze_updates:
+            if not engine._looks_like_steam(root):
+                raise ValueError("没有找到有效的 Steam 安装目录。")
+            if steam_running():
+                raise ValueError("请先完全退出 Steam，再确认回退。")
+            target = steam_client.target_info(PAYLOAD) or {}
+            if target.get("version") != PINNED_CLIENT_VERSION:
+                raise ValueError("安装包未包含指定的 2026 年 5 月 22 日客户端清单。")
+            check_update_config(root)
+        with JOBS_LOCK:
+            JOBS[jid] = job
+        threading.Thread(target=_run_client, args=(job, root, freeze_updates), daemon=True).start()
+    except Exception:
+        CLIENT_OPERATION_LOCK.release()
+        raise
     return jid
 
 
-def _run_client(job):
+def check_update_config(root):
+    """Do not overwrite a user-owned/custom Steam configuration."""
+    path = os.path.join(root, CFG_NAME)
+    if os.path.lexists(path):
+        if os.path.islink(path) or not os.path.isfile(path):
+            raise ValueError("steam.cfg 不是普通文件，已停止。")
+        with open(path, "rb") as file:
+            content = file.read(64 * 1024 + 1)
+        if content.replace(b"\r\n", b"\n").strip() != CFG_BODY.encode().replace(b"\r\n", b"\n").strip():
+            raise ValueError("检测到自定义 steam.cfg，为避免覆盖已有设置，未执行回退。")
+        return path, True
+    return path, False
+
+
+def _run_client(job, root, freeze_updates=False):
     try:
-        steam_client.run_restore(job, engine.STEAM_DIR, PAYLOAD,
-                                 CLIENT_BACKUP, CLIENT_CACHE)
+        def before_apply():
+            if steam_running():
+                raise ValueError("下载期间 Steam 已启动，未覆盖客户端。")
+            check_update_config(root)
+
+        def after_apply():
+            path, exists = check_update_config(root)
+            if not exists:
+                with open(path, "xb") as file:
+                    file.write(CFG_BODY.encode("utf-8"))
+            job["log"].append("已禁止 Steam 客户端自动更新。")
+
+        steam_client.run_restore(job, root, PAYLOAD, CLIENT_BACKUP, CLIENT_CACHE,
+                                 before_apply=before_apply if freeze_updates else None,
+                                 after_apply=after_apply if freeze_updates else None)
     finally:
         job["finished"] = time.time()
+        CLIENT_OPERATION_LOCK.release()
 
 
 def rollback_client():
@@ -1171,7 +1222,9 @@ class Handler(BaseHTTPRequestHandler):
         u = urlparse(self.path)
         p = u.path
         q = parse_qs(u.query)
-        if p in ("/", "/index.html", "/go"):
+        if p in ("/", "/index.html", "/go", "/workbench"):
+            return self._static(os.path.join(WEBUI_DIR, "workbench.html"))
+        if p == "/legacy":
             return self._static(os.path.join(WEBUI_DIR, "index.html"))
         if p.startswith("/webui/"):
             f = webui_file(p[len("/webui/"):])
@@ -1314,8 +1367,11 @@ class Handler(BaseHTTPRequestHandler):
             ok, steps = remove_game(str(b.get("appid") or ""))
             return self._json({"ok": ok, "steps": steps})
 
-        if p == "/api/client-restore":
-            return self._json({"job": start_client_restore()})
+        if p in ("/api/client-restore", "/api/client-downgrade"):
+            try:
+                return self._json({"job": start_client_restore(freeze_updates=p == "/api/client-downgrade")})
+            except (ValueError, OSError) as error:
+                return self._json({"error": str(error)}, 400)
 
         if p == "/api/client-rollback":
             ok, steps = rollback_client()
@@ -1356,7 +1412,7 @@ class Handler(BaseHTTPRequestHandler):
                 if p == "/api/lua-open":
                     ok, msg = open_lua_dir(b.get("appid"))
                     return self._json({"ok": ok, "msg": msg})
-                return self._json(lua_write(b.get("appid"), b.get("text")))
+                return self._json(lua_write(b.get("appid"), b.get("text"), b.get("expected")))
             except (ValueError, UnicodeError) as error:
                 return self._json({"error": str(error)}, 400)
             except OSError as error:

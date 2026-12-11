@@ -1,0 +1,25 @@
+/* Horizontal workbench design tokens. Colors are intentionally neutral except the orange accent family. */
+:root{
+  color-scheme:dark;
+  --ui-bg:#171819;--ui-panel:#1d1e20;--ui-raised:#242628;--ui-input:#141516;
+  --ui-hover:#292b2d;--ui-selected:#303234;--ui-pressed:#353739;
+  --ui-border:#303234;--ui-border-strong:#484b4d;--ui-divider:#292b2d;
+  --ui-text:#eff0f1;--ui-muted:#b4b7bb;--ui-subtle:#92969b;--ui-disabled:#74787c;
+  --ui-accent:#ff9b63;--ui-accent-hover:#ffad80;--ui-accent-pressed:#eb8650;--ui-accent-text:#251910;--ui-accent-tint:#362720;
+  --ui-neutral-focus:#d2d6da;
+  --ui-radius:6px;--ui-radius-lg:8px;--ui-border-width:1px;
+  --ui-space-1:4px;--ui-space-2:8px;--ui-space-3:12px;--ui-space-4:16px;--ui-space-5:20px;--ui-space-6:24px;
+  --ui-font:13px;--ui-font-small:11px;--ui-font-label:12px;--ui-font-section:13px;--ui-font-title:24px;
+  --ui-line-body:1.5;--ui-line-title:1.2;--ui-control:30px;--ui-control-small:26px;--ui-icon:16px;
+  --ui-motion:120ms;--ui-font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;
+  --ui-mono:Consolas,"Cascadia Mono",ui-monospace,monospace;
+}
+:root[data-theme=light]{
+  color-scheme:light;
+  --ui-bg:#f3f4f4;--ui-panel:#f9f9f9;--ui-raised:#fff;--ui-input:#fff;
+  --ui-hover:#ebedee;--ui-selected:#e1e4e6;--ui-pressed:#d9dcdf;
+  --ui-border:#d9dcdf;--ui-border-strong:#bfc4c8;--ui-divider:#e1e3e5;
+  --ui-text:#212325;--ui-muted:#51565c;--ui-subtle:#656b71;--ui-disabled:#747a80;
+  --ui-accent:#9c441f;--ui-accent-hover:#873919;--ui-accent-pressed:#763216;--ui-accent-text:#fff;--ui-accent-tint:#f4e2d8;
+  --ui-neutral-focus:#454a50;
+}

@@ -1,0 +1,13 @@
+/* The existing toolbar is the window's only caption surface. */
+html,body{margin:0;overscroll-behavior:none}
+.u-top,.u-brand{-webkit-app-region:drag;app-region:drag}
+.u-top button,.shell-window-controls{-webkit-app-region:no-drag;app-region:no-drag}
+.u-top{padding-right:0;gap:7px}
+#uCrumb,.u-brand{user-select:none}
+.shell-window-controls{height:100%;display:flex;align-items:stretch;flex:none;margin-left:2px}
+.shell-window-controls button{width:40px;min-width:0;padding:0;display:grid;place-items:center;color:var(--ui-muted);border-radius:0}
+.shell-window-controls button:hover{background:var(--ui-hover);color:var(--ui-text)}
+.shell-window-controls button:active{background:var(--ui-pressed)}
+.shell-window-controls button[data-window-action=close]:hover{color:#fff;background:#ad282e}
+.shell-window-controls svg{display:block;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:620px){.u-top{gap:4px}.shell-window-controls button{width:31px}.u-top .u-log-button{padding-inline:4px}}

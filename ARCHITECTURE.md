@@ -1,5 +1,7 @@
 # Steam Unlock — 结构 / 契约 / 验证说明
 
+> **当前入口（2026-12-11）**：`agent.py` 默认服务 `webui/workbench.html`；本篇关于 `webui/index.html` 的页面、旧入口及验收记录是兼容旧版的历史说明。新工作台的源码位置、离线体验壳与接口以 [开发交接](docs/DEVELOPMENT_HANDOFF.md) 为准，未完成项见 [待办](待办.md)。
+
 > 2026-12-10 交付补充：最新功能与接口以 UPDATES.md 和 docs/DEVELOPMENT_HANDOFF.md 为准；Windows 构建以 docs/BUILD_WINDOWS.md 为准。旧章节中的单一社区入口、仓库覆盖判断与打包命令属于历史记录。本次候选查询使用 community_sources.py，Spec 明确收集正式 webui，build.bat 使用独立环境与固定构建依赖。本轮未构建 Windows EXE。
 
 写给后续接手的人或 AI：改之前先读这里，改完按 §9 自检。

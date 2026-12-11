@@ -1,49 +1,31 @@
-# Windows 编译与复现
+# Windows 构建与复现
 
-## 最短步骤
+## 正式版：需要自备 payload
 
-1. 完整解压源码包，进入 steam-unlock 目录，保留 webui、extension、scripts 等子目录。
-2. 安装 Windows CPython 3.12 x64，勾选 Add Python to PATH。构建支持 Python 3.10–3.14；推荐 3.12。准备网络以安装构建依赖。
-3. 将你原来的 payload 放入项目根目录，确认下面五个文件都存在且非空。
-4. 双击 build.bat；看到「完成：dist\SteamUnlock.exe」才算此次构建成功。
-5. 将 dist\SteamUnlock.exe 放在可写目录后运行，按 UAC 提示启动；Windows 需要可用的 Edge WebView2 Runtime。
+1. 完整解压，进入 `steam-unlock/`，保留子目录。
+2. 安装 Windows CPython 3.12 x64，勾选 Add Python to PATH。构建接受 Python 3.10–3.14，推荐 3.12。首次安装构建依赖需要网络。
+3. 在项目根目录放入你的真实 `payload/`，确认五个文件均非空：
 
 ```text
-steam-unlock/
-  agent.py
-  SteamUnlock.spec
-  build.bat
-  requirements-build.txt
-  scripts/
-  webui/
-  extension/icons/icon.ico
-  payload/
-    OpenSteamTool.dll
-    dwmapi.dll
-    xinput1_4.dll
-    steam.cfg
-    steam_client_win64_2026_05.manifest
+payload/
+  OpenSteamTool.dll
+  dwmapi.dll
+  xinput1_4.dll
+  steam.cfg
+  steam_client_win64_2026_05.manifest
 ```
 
-最后一个 manifest 是 Steam 客户端包的 Valve 文本描述，含 version、file、sha2 等字段。它不是 Depot 二进制 manifest，也不是 JSON；构建会使用 steam_client.py 的解析器检查。
+4. 双击 `build.bat`，仅在看到“完成：dist\SteamUnlock.exe”后运行新产物。运行 Windows 桌面窗口需要 Edge WebView2 Runtime。
 
-## 为什么编译后就是本次修改
+最后一个文件是 Valve 客户端包的文本清单，含 `version`、`file` 和 `sha2`，不是 Depot 清单或 JSON。设置里的回退动作只接受固定目标版本 2026 年 5 月 22 日（版本号 `1779486452`）。不要用占位 payload 构建正式版。
 
-agent.py 加载 webui/index.html，HTML 引用 app.css、icons.js、app.js、workspace.js。SteamUnlock.spec 明确把这五个资源与 payload.zip、图标打入成品；library_packages.py 与 community_sources.py 是真实导入/候选来源实现，参与 PyInstaller 模块收集。
+### 正式入口和构建过程
 
-preview.html 不在交付包内；preview.js、preview-packages.js 仅保留用于开发回归，正式 HTML 不加载它们，Spec 也不收集它们。编译不需要生成体验网页。
+`agent.py` 默认服务 `webui/workbench.html`；兼容入口 `/legacy` 服务 `webui/index.html`。`SteamUnlock.spec` 同时收集两个入口所需的运行资源、正式后端、图标和 `payload.zip`。未嵌入 `_check/`、体验壳或演示适配器。正式构建无需先安装 Node；仓库里的 `workbench.html` 是运行资源，不是 EXE 构建目录。
 
-界面结构、主题、动效和工具功能来自本次源码；库里的游戏、封面、安装状态来自你的真实环境，因此和此前示例数据会有差别。
+`build.bat` 调用 `scripts/check_build.py` 检查资源，创建 `.venv-build` 并安装 `requirements-build.txt` 指定的依赖。`scripts/build_release.py` 生成 `payload.zip`，再执行 PyInstaller。失败时不要误用旧 `dist/`。
 
-## 构建行为
-
-build.bat 支持 python 或 py -3，先检查资源，再创建 .venv-build；固定 pywebview 6.2.1、PyInstaller 6.17.0。scripts/build_release.py 重新生成 payload.zip，执行 PyInstaller --noconfirm --clean SteamUnlock.spec。
-
-这些是顶层依赖版本固定，不是跨 Python/系统的逐字节可复现构建。若旧虚拟环境异常，可只删除项目内的 .venv-build 后重跑。升级依赖前同时修改 requirements-build.txt 并重新验证。
-
-## 源码运行与验证
-
-在项目目录的 PowerShell 中：
+### 源码启动与测试
 
 ```powershell
 python scripts/check_build.py --source-only
@@ -51,30 +33,34 @@ python _check/test_review.py
 python _check/test_packages.py
 python _check/test_sources.py
 python _check/api_smoke.py
+pwsh -File _check/browser-workbench.ps1
 ```
 
-源码模式运行正式窗口：
+最后一条需要 Node 和 Edge，用本地 HTTP 夹具。源码运行可用 `python agent.py`；安装 `pywebview` 后可用原生窗口。测试不会验证真实 Steam 的注入、回退或游戏下载。
+
+### 真实环境验收
+
+先备份，用可还原的测试安装进行操作。确认路径、内核和 Hub Key，然后验证搜索、确认入库、Lua 保存、设置里的回退与冻结，以及失败时的日志。客户端回退和内核操作前必须完全退出 Steam。净化、真实 DLC/工坊管理及其他待接入项见 [待办](../待办.md)。当前未用真实 payload 构建并验收正式 EXE。
+
+## 离线体验壳：不需要 payload
+
+需要 Windows x64、PowerShell、Node（仅用于生成页面）、`.NET Framework` C# 编译器和 WebView2 SDK。脚本默认查找 `%USERPROFILE%\.nuget\packages\microsoft.web.webview2\1.0.2903.40`，也可用 `-SdkPath` 指定解包目录。
 
 ```powershell
-python -m venv .venv-build
-.\.venv-build\Scripts\python.exe -m pip install -r requirements-build.txt
-.\.venv-build\Scripts\python.exe agent.py
+pwsh -File preview-shell/build.ps1
 ```
 
-无需 Node 编译前端。Node 22 + Edge 仅用于可选界面回归：node scripts/build-preview.cjs、node _check/preview_smoke.cjs。它们生成的演示数据不参与成品。
+脚本从仓库内的前端源码生成离线网页，再编译 `dist-preview\SteamUnlock-OfflinePreview.exe` 与配套 SDK DLL。运行只需要 WebView2 Runtime 和 .NET Framework 4.6.2 或更高版本；把 EXE 和配套 DLL 放在一起。它不运行 Python 服务，不读取或修改真实 Steam。`-PreviewPath` 可改为使用已生成的统一离线预览 HTML。
 
-## 回家验收
+体验壳已在 150% 系统缩放下验证无独立标题栏、启动边界、最大化/还原。启动按鼠标所在屏幕的可用工作区定位；拖动应用工具栏空白处移动窗口。相关修正当前只适用于体验壳，不代表正式窗口已完成同样的迁移。
 
-- 首页没有 Hero 海报，游戏库能切换卡片/列表、查看详情；浅/深主题、减少动效正常。
-- 「工具 → 配置包」能预检你的 Lua/ZIP；先看目标 App ID 和差异，再确认替换；成功后可撤销。
-- 点击「查询候选」能看到三个内置来源与各自结果；仅清单候选要求现有 Lua。
-- 运行记录集中在工具页，可筛选和导出。
-- 内核与客户端按钮在 payload 正确后显示实际资源状态。
+## 重建前端与重新打源码包
 
-安装内核或客户端覆盖前需完全退出 Steam。配置导入后按界面提示重启 Steam，再确认实际效果。
+```powershell
+node scripts/build-workbench.cjs
+node scripts/package-source.cjs
+```
 
-## 本轮验证边界
+第一条重建 `webui/workbench.html`。也可以传入两个路径分别输出正式网页和离线网页，例如 `node scripts/build-workbench.cjs build/check/workbench.html build/check/desktop-unified.html`。旧版离线预览另用 `node scripts/build-preview.cjs` 生成。
 
-源码和真实接口已检查，payload 未提供，Windows Runner 没有 Python。本轮没有 EXE 构建/原生窗口验证记录。构建前置检查可以发现文件、解析和依赖问题，无法证明第三方 DLL 兼容性、社区配置完整性或真实游戏可运行。
-
-下载包外的 .sha256 校验压缩包；包内 SOURCE_FILES.sha256 校验源码。不要使用失败构建留下的旧 dist 文件作为此次成果。
+源码 ZIP 不用 Git，不带 EXE、SDK DLL、payload 或构建目录。ZIP 外的 `.sha256` 校验压缩包，包内 `SOURCE_FILES.sha256` 校验文件。

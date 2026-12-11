@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD_FILES = ('OpenSteamTool.dll', 'dwmapi.dll', 'xinput1_4.dll', 'steam.cfg',
                  'steam_client_win64_2026_05.manifest')
-RUNTIME_WEBUI = ('index.html', 'app.css', 'icons.js', 'app.js', 'workspace.js')
+RUNTIME_WEBUI = ('index.html', 'app.css', 'icons.js', 'app.js', 'workspace.js', 'workbench.html')
 
 
 def source_check():
@@ -36,6 +36,9 @@ def source_check():
     for name in ('app.css', 'icons.js', 'app.js', 'workspace.js'):
         if '/webui/' + name not in refs:
             raise ValueError('正式入口未加载：' + name)
+    workbench = (ROOT / 'webui/workbench.html').read_text(encoding='utf-8')
+    if 'startLive();' not in workbench or 'preview-packages.js' in workbench or 'connect-src \'self\'' not in workbench:
+        raise ValueError('正式工作台未接入本地接口或误带预览适配器')
     for path in ROOT.glob('*.bat'):
         data = path.read_bytes()
         if b'\n' in data.replace(b'\r\n', b''):

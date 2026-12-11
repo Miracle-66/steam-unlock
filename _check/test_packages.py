@@ -194,10 +194,17 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(r['undo'], '')
         self.assertEqual(packages.refs(lua().decode().replace('\n','\r\n')), {'43':'1234567890123'})
 
-    def test_unknown_backup_and_symlink_are_rejected(self):
+    def test_unknown_backup_is_rejected(self):
         with self.assertRaisesRegex(ValueError, '标识'):
             packages.undo_package('../anything', self.dirs, self.cache, self.backup)
-        (self.dirs[0]/'42.lua').symlink_to(self.root/'elsewhere')
+
+    def test_symlink_is_rejected(self):
+        try:
+            (self.dirs[0]/'42.lua').symlink_to(self.root/'elsewhere')
+        except OSError as error:
+            if getattr(error, 'winerror', None) == 1314:
+                self.skipTest('Windows 未授予创建符号链接权限，未验证真实链接夹具')
+            raise
         with self.assertRaisesRegex(ValueError, '符号链接'):
             self.preview()
 

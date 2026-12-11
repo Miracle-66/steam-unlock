@@ -209,7 +209,7 @@ def _apply_pkg(root, backup_dir, zip_path, log):
 
 # ------------------------------------------------------------------ 任务
 
-def run_restore(job, steam_dir, payload_dir, backup_root, cache_dir):
+def run_restore(job, steam_dir, payload_dir, backup_root, cache_dir, before_apply=None, after_apply=None):
     """在后台线程里跑。job 是可写字典，进度写进去供前端轮询。"""
     log = job["log"]
     try:
@@ -243,6 +243,8 @@ def run_restore(job, steam_dir, payload_dir, backup_root, cache_dir):
                 paths[pkg["name"]] = fut.result()[0]
                 log.append("  [就绪] %s" % pkg["name"])
 
+        if before_apply:
+            before_apply()
         log.append("下载完成，开始覆盖（备份目录 %s）" % backup_dir)
         wrote = backed = 0
         for pkg in info["packages"]:
@@ -260,6 +262,14 @@ def run_restore(job, steam_dir, payload_dir, backup_root, cache_dir):
                           "wrote": wrote, "backed": backed,
                           "backup_dir": backup_dir,
                           "elapsed": round(time.time() - job["started"], 1)}
+        if after_apply:
+            try:
+                after_apply()
+            except Exception as error:
+                job["state"] = "partial"
+                job["error"] = str(error)
+                log.append("客户端已覆盖，但冻结更新失败：%s" % error)
+                return
         job["state"] = "done"
         log.append("完成：写入 %d 个文件，备份 %d 个文件。" % (wrote, backed))
         log.append("如需回滚，用「回滚上次客户端」恢复到 %s" % backup_dir)

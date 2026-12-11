@@ -1,57 +1,32 @@
 # 开发交接
 
-## 当前状态
+## 入口与边界
 
-源项目位置：D:\Project\test\steam-unlock。交付包是该目录同步完成后的当前文件快照，保留所有正式修改，不依赖未提交 Git diff。参考 Fluent-Install 与原备份未修改。payload 和运行状态不包含在源码包中。
-
-先读 UPDATES.md 和 BUILD_WINDOWS.md。不要用社区候选结果或缺失项归零推断游戏一定可用；真实验收需要你的 payload 和 Windows 环境。
-
-## 修改落点
-
-| 需求 | 文件 |
+| 入口或文件 | 作用 |
 | --- | --- |
-| 页面结构、入口与文案 | webui/index.html |
-| 主题、布局、轻动效 | webui/app.css |
-| 游戏搜索、库渲染、详情、原有业务 | webui/app.js |
-| 配置包、候选选择、队列、诊断、日志 | webui/workspace.js |
-| HTTP 路由与原有业务 | agent.py |
-| Lua/ZIP 识别、预检、写入、备份撤销、导出 | library_packages.py |
-| GitHub 来源校验、分支/树查询、候选令牌、下载 | community_sources.py |
-| Hub 下载、映射/密钥与 Lua 生成 | steam_manifest_cli.py |
-| 客户端包解析、下载、覆盖/回滚 | steam_client.py |
-| 窗口与 WebView2 | app_web.py |
-| EXE 资源收集 | SteamUnlock.spec |
-| 构建检查/打包 | scripts/check_build.py、scripts/build_release.py、build.bat |
+| `/` → `webui/workbench.html` | 正式统一工作台，调用同源本地 HTTP 接口。运行时不加载示例游戏。 |
+| `/legacy` → `webui/index.html` | 旧版兼容界面；保留配置包、候选来源、备份/撤销、导出、队列和原工具入口。 |
+| `webui/workbench-src/`、`webui/workbench.live.js` | 工作台共享前端源码和正式接口适配器。修改后运行 `node scripts/build-workbench.cjs`，不直接手改生成页。 |
+| `agent.py`、`steam_client.py`、`steam_manifest_cli.py` | 本地 HTTP 接口、客户端和清单任务。 |
+| `library_packages.py`、`community_sources.py` | Lua/ZIP 预检、应用、备份、撤销、导出，以及社区候选。 |
+| `app_web.py`、`SteamUnlock.spec` | 正式 WebView2 窗口与 PyInstaller 打包。 |
+| `preview-shell/` | 独立离线 WinForms/WebView2 壳。高 DPI、无白色标题栏、工作区定位由此实现，不共用正式窗口。 |
+| `scripts/package-source.cjs` | 直接读取源码文件打包，不依赖 Git。 |
 
-## 新增接口
+离线模式只改变示例状态。不要用示例 DLC / 创意工坊封面、订阅时间或文件夹冒充正式数据；未完成的工作见 [待办](../待办.md)。
 
-- GET /api/community/sources：内置/自定义来源。
-- POST /api/community/sources，{repos:["owner/repo"]}：保存到 config.json.community_repos。
-- POST /api/community/search，{appid}：并发查询各来源，返回状态、数量、类型、时间、candidate。
-- POST /api/package/community，{candidate}：按服务器记录的提交下载，再预检；旧的 {appid} 请求不再适用。
-- POST /api/package/preview，{data:base64,filename,appid?:目标}：独立 Lua/ZIP 预检。
-- POST /api/package/apply，{token,replace:boolean}：确认写入。
-- POST /api/package/undo，{undo}；POST /api/package/export，{appids:[...]}。
-- GET /api/diagnose：环境诊断。
+## 当前接口
 
-候选与预检令牌在内存中，15 分钟有效，重启服务后需重新查询/预检。候选绑定配置目录；下载固定提交以避免查询后分支变化。配置备份在 BASE_DIR/backup/game-config/<时间戳>/，含 index.json 和旧文件，撤销会校验后续文件变化。
+- 库和搜索：`GET /api/list`、`GET /api/search?q=…`。确认入库或更新后提交 `POST /api/unlock`，通过 `GET /api/job?id=…` 查询状态。新版尚未接入独立只读版本比对与社区回退。
+- 环境：`GET /api/health`、`POST /api/steam-dir`、`POST /api/key`、`POST /api/install-kernel`。`GET /api/diagnose` 供旧版检查。
+- Lua：`GET /api/lua-read?appid=…`、`POST /api/lua-write`。新版提交 `expected` 原文本以防覆盖已变化的 Lua；保存前备份。模式切换只修改现有 `setManifestid` 的启用状态。
+- 客户端：`POST /api/client-downgrade` 启动固定版本回退任务并在成功覆盖后禁止自动更新；冻结失败可报告部分成功。不能用该接口代替净化。旧版另有 `/api/client-restore` 和 `/api/client-rollback`。
+- 社区：`GET /api/community/sources`、`POST /api/community/search` 返回候选令牌；`POST /api/package/community` 接受 `{candidate}`，按服务器记下的提交下载后预检。旧的 `{appid}` 不再适用。
+- 配置包：`POST /api/package/preview` 接受 `{data, filename, appid?}`（`data` 为 Base64）；`POST /api/package/apply` 接受 `{token, replace}`。撤销和导出分别走 `/api/package/undo`、`/api/package/export`。候选和预检令牌在内存中，15 分钟有效。备份在 `backup/game-config/`，撤销会校验后续变更。
+- 工坊自动修补：`GET/POST /api/workshop-watch` 属于现有后端；旧界面保留相应入口。它与列出工坊订阅的管理器不是一个功能。
 
-## 导入边界
+Lua / ZIP 预检只接受配置声明，不执行脚本；限制为 8 MB 压缩包、16 MB 展开、1000 项、单 Lua 1 MB。包内清单和命中候选都不能保证游戏可用。真实 Steam 读写仅在正式流程中发生。
 
-8 MB 压缩包，16 MB 解压内容，最多 1000 项，单 Lua 1 MB。支持 UTF-8（含 BOM）、常用单/双引号、注释与空格；只接受 addappid、setManifestid、addtoken 声明。不执行 Lua，不支持 RAR/7z 和任意脚本；其他格式先解压取 Lua 或转为 ZIP。清单按文件名匹配、检查非空，尚未全面解析二进制内容。
+## 回归与交付
 
-社区 ZIP 不含 Lua 时，仅候选来源内部可使用已有 Lua 补齐引用清单；普通用户上传的纯清单 ZIP 仍要求 Lua。这是当前范围，后续可增加明确的“补齐当前游戏清单”入口。
-
-## 下一步可做
-
-1. 在真实 payload 下编译并验证窗口、WebView2、DLL 兼容性和配置替换。
-2. 为已知游戏核对 Depot 映射、密钥和清单版本，分别显示缺少哪类数据。
-3. 候选仓库可能改用目录或其他分支规则，目前仅支持 App ID 分支；可逐来源增加策略。
-4. 按实际反馈调整包体上限；目前大包引导手动选择需要的文件。
-5. 可增加清单内容解析与核对，并保留限流/网络错误的独立状态。
-
-## 验证记录
-
-2026-12-10：19 配置包 + 15 来源 + 11 搜索/任务测试全部通过；53 HTTP 契约检查通过。测试为临时目录与模拟外部网络；正式 HTML 的资源引用、Python 语法、CRLF 批处理和 Spec 已检查。EXE 构建和真实游戏运行尚未验证。
-
-项目内预览适配器只用于回归，不能代替真实接口验证。源码模式与冻结模式都使用相同正式 HTML 和业务模块。新增资源时同步更新 Spec 的 RUNTIME_WEBUI 和源码打包脚本。
+使用 [Windows 编译](BUILD_WINDOWS.md) 中的源码测试。正式工作台静态资源、HTTP 契约、浏览器接口夹具和离线预览壳是不同验收层级。新增正式资源时检查 `SteamUnlock.spec` 和 `scripts/check_build.py`，新增需要分发的源码时检查 `scripts/package-source.cjs`。源码包含校验清单，不含运行数据或产物。
