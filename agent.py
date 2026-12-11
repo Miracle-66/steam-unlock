@@ -737,6 +737,164 @@ def remove_game(appid):
     return True, steps
 
 
+# ------------------------------------------------------------- Lua 编辑
+
+LUA_MAX = 1024 * 1024
+
+
+def lua_files(appid):
+    """这个 appid 实际存在的 lua 副本，config/lua 在前。"""
+    appid = str(appid or "").strip()
+    if not re.fullmatch(r"\d{1,12}", appid):
+        raise ValueError("App ID 格式无效")
+    files = []
+    for d in package_directories():
+        p = os.path.join(d, "%s.lua" % appid)
+        if os.path.isfile(p):
+            files.append(p)
+    return files
+
+
+def lua_balance_problem(text):
+    """只查括号和字符串是否闭合，不做语法解析。返回问题描述，没有问题返回空串。"""
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack = []
+    line = 1
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "\n":
+            line += 1
+            i += 1
+            continue
+        if text.startswith("--[[", i):
+            end = text.find("]]", i + 4)
+            if end < 0:
+                return "第 %d 行的多行注释 --[[ 没有闭合" % line
+            line += text.count("\n", i, end + 2)
+            i = end + 2
+            continue
+        if text.startswith("--", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if ch in "\"'":
+            j = i + 1
+            closed = False
+            while j < n:
+                if text[j] == "\\":
+                    j += 2
+                    continue
+                if text[j] == ch:
+                    closed = True
+                    break
+                if text[j] == "\n":
+                    break
+                j += 1
+            if not closed:
+                return "第 %d 行的字符串没有闭合" % line
+            i = j + 1
+            continue
+        if ch in "([{":
+            stack.append((ch, line))
+        elif ch in ")]}":
+            if not stack or stack[-1][0] != pairs[ch]:
+                return "第 %d 行的 %s 没有与之配对的括号" % (line, ch)
+            stack.pop()
+        i += 1
+    if stack:
+        return "第 %d 行的 %s 没有闭合" % (stack[-1][1], stack[-1][0])
+    return ""
+
+
+def lua_read(appid):
+    files = lua_files(appid)
+    if not files:
+        raise ValueError("没有找到 App ID %s 的 lua 文件" % appid)
+    primary = files[0]
+    with open(primary, "rb") as f:
+        raw = f.read()
+    if len(raw) > LUA_MAX:
+        raise ValueError("Lua 配置超过 1 MB，无法在界面里编辑")
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeError as error:
+        raise ValueError("Lua 不是 UTF-8 编码，无法在界面里编辑") from error
+    return {"appid": str(appid), "path": primary, "text": text,
+            "mode": library_packages.mode(text),
+            "files": [{"path": p, "mtime": os.path.getmtime(p)} for p in files]}
+
+
+def lua_write(appid, text):
+    files = lua_files(appid)
+    if not files:
+        raise ValueError("没有找到 App ID %s 的 lua 文件" % appid)
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("内容不能为空")
+    with open(files[0], "rb") as f:
+        old = f.read()
+    body = text.replace("\r\n", "\n").replace("\r", "\n")
+    problem = lua_balance_problem(body)
+    if problem:
+        raise ValueError(problem)
+    if not re.search(r"addappid\(\s*%s\s*[,)]" % re.escape(str(appid)),
+                     library_packages.parsing_text(body)):
+        raise ValueError("缺少主游戏 addappid(%s)，保存后游戏库里会找不到它" % appid)
+    newline = "\r\n" if b"\r\n" in old else "\n"
+    data = newline.join(body.split("\n")).encode("utf-8")
+    if old.startswith(b"\xef\xbb\xbf"):
+        data = b"\xef\xbb\xbf" + data
+    if len(data) > LUA_MAX:
+        raise ValueError("Lua 配置不能超过 1 MB")
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    written = []
+    with library_packages.LOCK:
+        for path in files:
+            with open(path, "rb") as f:
+                current = f.read()
+            if current == data:
+                continue
+            backup = "%s.bak-%s" % (path, stamp)
+            with open(backup, "wb") as f:
+                f.write(current)
+            library_packages.atomic_write(path, data)
+            written.append({"path": path, "backup": backup})
+    if not written:
+        return {"ok": True, "changed": False, "files": [],
+                "message": "内容没有变化"}
+    return {"ok": True, "changed": True, "files": written,
+            "message": "已保存 %d 个文件；重启 Steam 后生效" % len(written)}
+
+
+def open_lua_dir(appid):
+    files = lua_files(appid)
+    if not files:
+        return False, "没有找到 App ID %s 的 lua 文件" % appid
+    folder = os.path.dirname(files[0])
+    try:
+        os.startfile(folder)
+    except Exception as e:
+        return False, "打开文件夹失败：%s" % e
+    return True, folder
+
+
+def restart_steam():
+    steps = []
+    if steam_running():
+        if not kill_steam():
+            return False, ["无法结束 Steam 进程，请手动重启 Steam"]
+        steps.append("已结束 Steam 进程")
+    exe = os.path.join(engine.STEAM_DIR, "steam.exe")
+    if not os.path.isfile(exe):
+        return False, steps + ["没有找到 steam.exe：%s" % exe]
+    try:
+        os.startfile(exe)
+    except Exception as e:
+        return False, steps + ["启动 Steam 失败：%s" % e]
+    steps.append("已启动 Steam")
+    return True, steps
+
+
 # ------------------------------------------------------- Steam 客户端版本
 
 CLIENT_CACHE = os.path.join(engine.STATE_DIR, "client_pkgs")
@@ -1082,6 +1240,13 @@ class Handler(BaseHTTPRequestHandler):
                                              for n, u, k in info.get("downloads") or []]})
         if p == "/api/trainer-list":
             return self._json(trainer_rows())
+        if p == "/api/lua-read":
+            try:
+                return self._json(lua_read((q.get("appid") or [""])[0]))
+            except (ValueError, UnicodeError) as error:
+                return self._json({"error": str(error)}, 400)
+            except OSError as error:
+                return self._json({"error": "无法读取配置文件：%s" % error}, 500)
         return self._json({"error": "not found"}, 404)
 
     # ---------- POST ----------
@@ -1180,6 +1345,22 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/trainer-open":
             ok, msg = open_trainer(b.get("name"))
             return self._json({"ok": ok, "msg": msg})
+
+        if p in ("/api/lua-write", "/api/lua-open", "/api/steam-restart"):
+            try:
+                if p == "/api/steam-restart":
+                    ok, steps = restart_steam()
+                    return self._json({"ok": ok, "steps": steps})
+                if configuration_busy():
+                    return self._json({"error": "游戏准备任务正在运行，请完成后再修改配置"}, 409)
+                if p == "/api/lua-open":
+                    ok, msg = open_lua_dir(b.get("appid"))
+                    return self._json({"ok": ok, "msg": msg})
+                return self._json(lua_write(b.get("appid"), b.get("text")))
+            except (ValueError, UnicodeError) as error:
+                return self._json({"error": str(error)}, 400)
+            except OSError as error:
+                return self._json({"error": "无法读写配置文件：%s" % error}, 500)
 
         return self._json({"error": "not found"}, 404)
 

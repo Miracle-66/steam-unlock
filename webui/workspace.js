@@ -30,7 +30,6 @@ function packageBusy(busy) {
   workspace.busy = busy;
   ['btnChoosePackage','btnCommunityPackage','btnApplyPackage','btnUndoPackage','btnDemoPackage','btnClearTarget','communityAppid','packageReplace','btnSaveCommunityRepos','communityRepos'].forEach((id) => { $(id).disabled = busy; });
   $('communityCandidates').querySelectorAll('[data-candidate]').forEach((b) => { b.disabled = busy; });
-  $('packageDrop').setAttribute('aria-busy', String(busy));
 }
 
 function renderPackage(plan) {
@@ -226,6 +225,7 @@ function initWorkspace() {
   $('btnClearTarget').onclick = () => repairGame();
   $('btnPackageLibrary').onclick = () => switchPage('lib');
   $('btnChoosePackage').onclick = () => $('packageFile').click();
+  $('btnReadFile').onclick = () => $('packageFile').click();
   $('packageFile').onchange = () => choosePackage($('packageFile').files[0]);
   $('btnCommunityPackage').onclick = communityPackage;
   $('communityCandidates').onclick = (e) => { const b = e.target.closest('[data-candidate]'); if (b) previewCandidate(b.dataset.candidate); };
@@ -235,11 +235,22 @@ function initWorkspace() {
   $('btnApplyPackage').onclick = applyPackage; $('btnUndoPackage').onclick = undoPackage;
   $('btnDemoPackage').hidden = !window.SU_PREVIEW;
   $('btnDemoPackage').onclick = () => { const data = window.suPreview.demoFile(); choosePackage(data, '1145350'); };
-  for (const el of [$('packageDrop'), $('libList')]) {
-    el.addEventListener('dragover', (e) => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; (e.target.closest('.row') || $('packageDrop')).classList.add('is-drop'); });
-    el.addEventListener('dragleave', (e) => { if (!el.contains(e.relatedTarget)) el.querySelectorAll('.is-drop').forEach((n) => n.classList.remove('is-drop')); if (el === $('packageDrop')) el.classList.remove('is-drop'); });
-    el.addEventListener('drop', (e) => { e.preventDefault(); document.querySelectorAll('.is-drop').forEach((n) => n.classList.remove('is-drop')); const target = el === $('libList') ? (e.target.closest('.row') || {}).dataset?.appid || '' : workspace.target; if (e.dataTransfer.files.length !== 1) { toast('请一次拖入一个 Lua 或 ZIP',true); return; } choosePackage(e.dataTransfer.files[0], target); });
-  }
+  const list = $('libList');
+  list.addEventListener('dragover', (e) => {
+    if (![...e.dataTransfer.types].includes('Files')) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+    const row = e.target.closest('.row');
+    list.querySelectorAll('.is-drop').forEach((n) => { if (n !== row) n.classList.remove('is-drop'); });
+    if (row) row.classList.add('is-drop');
+  });
+  list.addEventListener('dragleave', (e) => { if (!list.contains(e.relatedTarget)) list.querySelectorAll('.is-drop').forEach((n) => n.classList.remove('is-drop')); });
+  list.addEventListener('drop', (e) => {
+    e.preventDefault();
+    list.querySelectorAll('.is-drop').forEach((n) => n.classList.remove('is-drop'));
+    const target = (e.target.closest('.row') || {}).dataset?.appid || '';
+    if (e.dataTransfer.files.length !== 1) { toast('请一次拖入一个 Lua 或 ZIP', true); return; }
+    choosePackage(e.dataTransfer.files[0], target);
+  });
   document.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   document.addEventListener('drop', (e) => { if ([...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
   $('btnSelectShown').onclick = () => { $('libList').querySelectorAll('.row').forEach((r) => workspace.selected.add(r.dataset.appid)); renderList(); };

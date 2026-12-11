@@ -9,14 +9,17 @@
 
 导航为添加游戏 / 游戏库 / 工具 / 设置；按用户要求删除书签 `bm` 和 Hero，日志原有 id 保留但移至工具页。
 桌面使用侧栏，窄窗口使用横向导航。首页提供搜索、三步引导、任务结果和最近操作；游戏库有卡片 / 列表视图和详情抽屉。
+侧边栏可收起：底部 `btnNavToggle` 在 212px 与 64px 图标栏之间切换，收起后只留图标，悬停或聚焦用 `data-tip` 提示，当前页仍高亮。窗口小于 900px 自动收起（用户手动选过就按手动结果），小于 761px 导航变横向，不存在收起状态。状态存 `steam-unlock.preferences.v1` 的 `nav`（`true` / `false` / 缺省＝跟随宽度）。
+质感只靠 CSS：背景两处柔和渐变、侧栏纵向渐变、卡片顶部内高光（`--wash-1` / `--wash-2` / `--shadow-card`）。不做亚克力：不调 DWM `SetWindowCompositionAttribute`、窗口不透明、没有开关，`app_web.py` 不动。
 
 `webui/workspace.js` 负责工具页分类、导入与修复、游戏库选择 / 导出、串行准备队列、环境诊断、日志筛选和物理交互。它由 `app.js` 的 `initWorkspace()` 初始化；业务文件操作都在 `library_packages.py`。固定版本没有新增界面。
 
 配置包接口：`POST /api/package/preview {data(base64), filename, appid?}` → 15 分钟有效 token、每个游戏的替换 / 新增 / 清单差异与缺失情况；`POST /api/package/community {appid}` 从固定的 GitHub codeload 分支下载并返回同样的预检结果；`POST /api/package/apply {token, replace}` 写入前核对快照、备份、原子替换并返回 `undo` 标识；`POST /api/package/undo {undo}` 保护后续文件修改并还原；`POST /api/package/export {appids}` 返回 ZIP 文件名和 base64。`GET /api/diagnose` 返回检测与处理建议。单文件最大 8 MB、展开最大 16 MB、1000 条目；ZIP 路径检查、重复冲突检查，Lua 仅接受声明式配置语句，不在服务中执行。
 
 备份放在 `BASE_DIR/backup/game-config/<时间戳-随机标识>/`，索引同时记录旧文件和新建文件及导入后哈希，服务重启后仍可按标识撤销。前端按钮保留最近一次导入标识，刷新页面后按钮重置，磁盘备份仍保留。导入与引擎准备共享 RLock；正在准备时导入 / 撤销返回 409。单独 Lua 导入保留原有清单缓存，缺失会提示；导入不会保证游戏已经修复。
-`steam-unlock.preferences.v1` 仅存储主题、视图、减少动效偏好。正式界面的 `steam-unlock.recent.v1` 保存最近 6 次处理的名称、App ID、时间、结果和提示，不保存 Key；预览不持久化操作记录。
+`steam-unlock.preferences.v1` 仅存储主题、视图、减少动效和侧边栏收起状态。正式界面的 `steam-unlock.recent.v1` 保存最近 6 次处理的名称、App ID、时间、结果和提示，不保存 Key；预览不持久化操作记录。
 确认窗口和详情抽屉对背景使用 `inert`，限制焦点并在关闭后恢复。支持 Ctrl + K 搜索、Alt + 1–4 切页、方向键选择导航、Esc 关闭弹层。
+游戏卡任意位置可右键：查看详情 / 获取清单 / 打开所在文件夹 / 编辑 Lua / 移除，Esc 关闭。Lua 编辑器带行号、切换版本模式（注释或还原全部 `setManifestid`）和括号配平校验；保存前给每个副本写 `.bak-<时间戳>`，保存后提示「重启 Steam 后生效」，可立即重启或稍后。
 `GET /api/search?q=` 返回 `{results: [{appid, name, cover}]}`，支持名称、链接、App ID。
 任务终态为 `done` / `partial` / `error`：无清单或无配置为失败，部分下载或缺少密钥为部分成功。
 `inspect` 新增 `attention` / `status_note`，界面不再用清单缓存数量判断待补全，缓存仅统计 lua 中对应的 gid。
@@ -27,7 +30,7 @@
 
 本轮检查：`python _check/test_review.py`、`python _check/test_packages.py`、`python _check/api_smoke.py`、`node _check/preview_smoke.cjs`。
 后者在独立无头 Edge 中验证搜索、结果反馈、重试、筛选、设置和小窗口，并保存 `_check/review-*.png`。
-当前浏览器检查还覆盖深浅主题、视图持久化、详情、键盘焦点、重复提交、任务期间切换搜索、服务错误、修改器下载和多尺寸布局。测试只使用离线内存接口，不访问真实 Steam。
+当前浏览器检查还覆盖深浅主题、视图持久化、详情、键盘焦点、重复提交、任务期间切换搜索、服务错误、修改器下载、侧边栏收起与多尺寸布局。测试只使用离线内存接口，不访问真实 Steam。
 `SM_STATE_DIR` 可指定独立状态目录，测试使用临时目录，避免影响真实用户状态。
 
 ---
@@ -102,6 +105,7 @@ agent.main()
 | `/api/trainer-search?q=&appid=` | 搜修改器：`{query, appid, tried[], results: [{title, url}]}`。缺 `q` 与 `appid` 返回 400，抓取失败 502。**站点只有英文标题**：`q` 为中文且给 `appid` 时，自动用商店 `l=english` 的英文名再搜一次（`tried` 会列出实际用过的关键词，英文名缓存在 `state.names_en`） |
 | `/api/trainer-detail?url=` | 解析详情页：`{title, version, downloads: [{name, url, kind}]}`，`kind` = `exe\|zip\|archive`。**只接受 `https://flingtrainer.com/...`**，其它 400。冷启动约 5–8 秒（并发解析 10 条下载链），同页 10 分钟内命中内存缓存（<100 ms） |
 | `/api/trainer-list` | 已下载修改器数组（`trainer_rows()`，按目录 mtime 倒序），每行 `{name, path, size, files, mtime}`；`name` 是 `BASE_DIR/trainers/` 下的一级目录名，`files` 是目录内文件数 |
+| `/api/lua-read?appid=` | Lua 编辑器读取：`{appid, path, text, mode, files: [{path, mtime}]}`（`config/lua` 的副本排在前）。appid 不是 `\d{1,12}`、没有 lua、超过 1 MB 或不是 UTF-8 → 400 |
 
 `/api/health`：
 
@@ -151,6 +155,9 @@ agent.main()
 | `/api/trainer-get` | `{url, pick?: 0}` | `{job}`（`kind: "trainer"`，`progress.done` / `total` 为字节数，`log[]` 含大小与落盘位置，`summary` = `fetch()` 返回值）；`url` 同样只接受 flingtrainer.com，其它 400。落盘目录固定 `BASE_DIR/trainers/<文件名去后缀>/`，zip 自动解压。**不要同步等待**，前端按 job 轮询 |
 | `/api/trainer-remove` | `{name}` | `{ok, steps[]}`；`name` 必须是 `BASE_DIR/trainers/` 下的一级目录名（含 `..`、分隔符或不存在 → `ok: false`） |
 | `/api/trainer-open` | `{name}` | `{ok, msg}`；同上路径限制，用 `os.startfile` 打开目录 |
+| `/api/lua-write` | `{appid, text}` | `{ok, changed, files: [{path, backup}], message}`。内容为空、括号/字符串/多行注释没闭合、缺主 `addappid(<appid>)`、超过 1 MB → 400；准备任务在跑 → 409。每个副本先写 `<path>.bak-%Y%m%d-%H%M%S` 再原子覆盖，保留原换行与 BOM；内容没变不写盘（`changed: false`） |
+| `/api/lua-open` | `{appid}` | `{ok, msg}`；`os.startfile` 打开 lua 所在目录，没有 lua → `ok: false`。准备任务在跑 → 409 |
+| `/api/steam-restart` | `{}` | `{ok, steps[]}`；结束 Steam 再启动 `steam.exe`。不受 `configuration_busy()` 限制 |
 
 `_origin_ok()` 规则（**改这里要格外小心，见 §8 坑 #2**）：
 无 `Origin` → 放行；`chrome-extension://` / `moz-extension://` / `https://store.steampowered.com` → 放行；
@@ -160,24 +167,29 @@ agent.main()
 
 `app.js` 用 `const $ = id => document.getElementById(id)` 取元素，以下 id 不要随意改名：
 
-- 顶栏：`logo` `nav`（`[data-page="home"|"lib"|"dl"]`）`svcDot` `svcText` `btnRefresh`
+- 顶栏：`logo` `nav`（`[data-page="home"|"lib"|"dl"|"settings"]`，按钮带 `data-tip` 与 `aria-label`，文字包在 `.nav-text` 里）`btnNavToggle` `svcDot` `svcText` `btnRefresh` `btnQuickSearch` `btnHelp` `btnTheme`
 - 添加游戏：`appInput` `btnGo` `bJob` `addProgress` `result` `resultIco` `resultText`
 - 内核：`cardKernel` `bKernel` `vDir` `dirRow` `dirInput` `btnDir` `dAdmin` `bAdmin` `dSteam` `bSteam` `fileList` `btnKernel` `btnKernelText` `tgCfg` `tgKill`
 - API Key：`cardKey` `bKey` `vKey` `vKeyTime` `keyInput` `btnKey` `keyLink`；书签 `bm` 按用户要求删除。
 - 客户端：`cardClient` `vClient` `btnClient` `btnClientText` `btnRollback` `clientProgress`
-- 已入库：`page-lib` `stAll` `stInstalled` `stTodo` `libSummary` `btnReload` `segFilter`（`data-filter`: all/installed/missing/todo）`searchInput` `segSort`（`data-sort`: recent/name/size）`libList` `libEmpty` `libEmptyText`
+- 已入库：`page-lib` `libSummary` `btnReload` `btnReadFile` `segFilter`（`data-filter`: all/installed/missing/todo，数量写在按钮文字里）`searchInput` `segSort`（`data-sort`: recent/name/size）`libList` `libEmpty` `libEmptyText`；统计卡 `stAll` / `stInstalled` / `stTodo` 已删除。
+- 配置包入口（工具页）：`packageFile` `btnChoosePackage` `packageStatus` `packagePreview` `packageTarget` `packageReplace` `packageReplaceRow` `btnApplyPackage` `btnUndoPackage` `btnCommunityPackage` `btnDemoPackage` `btnClearTarget`；原来的 `packageDrop` 拖拽卡已删除，`btnReadFile`（游戏库页）与 `btnChoosePackage`（工具页）都只是 `packageFile.click()`。把 Lua / ZIP 直接拖到 `#libList` 的某张卡片上会高亮 `.row.is-drop` 并以 `row.dataset.appid` 作为目标进入配置包预检。
 - 下载：`page-dl` `cardTrainer` `bTrainer` `trInput` `btnTrSearch` `trProgress` `trResults` `trFiles` `trEmpty` `trEmptyText` `cardTrDone` `trDoneSum` `trDone` `trDoneEmpty` `cardWatch` `bWatch` `tgWatch` `wFixed` `wFailed` `wScans` `wEvents`
 - 日志：`logdock` `logCount` `btnAuto` `btnCopy` `btnClear` `btnExpand` `logScroll`
 - 弹层 / 提示：`modal` `modalIco` `modalTitle` `modalText` `modalInfo` `modalCancel` `modalOk` `toasts`
+- 右键菜单 / Lua 编辑器（都在 `#app` 之外）：`ctxMenu`（按钮带 `data-ctx="detail|update|open|lua|remove"`）`luaEditor` `luaTitle` `luaPath` `btnCloseLua` `btnLuaMode` `luaModeHint` `luaGutter` `luaText` `luaHint` `btnLuaCancel` `btnLuaSave`
 
 其它约定：
 
+- 游戏卡右键菜单：`#libList` 上的 `contextmenu` 在卡片任意位置弹出 `#ctxMenu`（查看详情 / 获取清单 / 打开所在文件夹 / 编辑 Lua / 移除），打开时焦点落在第一项；Esc、点击别处、窗口失焦、`#main` 滚动都会关闭。
+- Lua 编辑器：打开时 `#app` 置 `inert`，`luaGutter` 的行号跟随 `luaText` 同步；`btnLuaMode` 注释/还原全部 `setManifestid` 行并在 `luaModeHint` 说明当前模式；保存成功先关编辑器再弹「已保存，重启 Steam 后生效」（`立即重启 Steam` / `稍后`，`modalInfo` 列出 `.bak` 路径），点「稍后」不会碰 Steam。
+- 侧边栏收起：`applyNav()` 按 `state.navManual`（`null`＝跟随宽度）给 `#app` 加 / 去 `is-nav-collapsed`，同时改 `btnNavToggle` 的 `aria-expanded`、`aria-label` 和箭头图标；点击切换手动状态并 `savePrefs()`，窗口 `resize` 重新计算。样式只在 `@media (min-width: 761px)` 内生效，所以横向导航不受影响。
 - 图标：`<span data-ico="name" data-size="15"></span>`，由 `hydrateIcons()` 填充。可用名（`icons.js`）：
-  `plus cpu key download refresh undo trash copy chevronDown chevronUp list grid check checkCircle alert xCircle info search sort image folder external play x shield package bookmark clock terminal gamepad lock user`
+  `arrowRight sun moon settings plus cpu key download refresh undo trash copy chevronDown chevronUp chevronLeft chevronRight list grid check checkCircle alert xCircle info search sort image folder external play x shield package bookmark clock terminal gamepad lock user`
 - 任何插进 `innerHTML` 的文本必须过 `esc()`。
 - 开关状态读 `aria-checked`（`tgCfg` / `tgKill` / `tgWatch`），安装内核时作为 `write_cfg` / `close_steam` 提交；`tgWatch` 提交给 `/api/workshop-watch`。
 - 已入库行有 `data-act="trainer"` 按钮，点击后 `openTrainerFor()` 跳到下载页并把游戏名预填进 `trInput`。
-- `switchPage()` 负责切换 `page-home` / `page-lib` / `page-dl` 的 `hidden` 与 `nav` 的 `.is-active`（**别在别处只改 `hidden`**，否则导航高亮会不同步）；进入 `dl` 时自动 `loadTrainers()` + `refreshWorkshop()`。
+- `switchPage()` 负责切换 `page-home` / `page-lib` / `page-dl` / `page-settings` 的 `hidden` 与 `nav` 的 `.is-active`（**别在别处只改 `hidden`**，否则导航高亮会不同步）；进入 `dl` 时自动 `loadTrainers()` + `refreshWorkshop()`。
 - 页面由 `.main` 滚动；日志在工具页的普通卡片中，`setDock(true)` 导航到运行记录，错误日志不自动切页。
 - 深链：`/go?appid=<id>` 预填并自动入库；`/?page=lib` 直接打开已入库页；`/?page=dl` 打开下载页，`/?page=dl&q=<关键词>` 打开并自动搜索。
 
@@ -211,6 +223,7 @@ agent.main()
 | `STATE_DIR/client_pkgs/` | 客户端包下载缓存 |
 | `BASE_DIR/backup/<时间戳>/` | 客户端覆盖前的备份（供「回滚上次」） |
 | `BASE_DIR/trainers/<名>/` | 下载的修改器（`/api/trainer-get` 落盘），单 exe 或解压后的 zip；也是 `/api/trainer-list` / `/api/trainer-open` / `/api/trainer-remove` 的操作对象（只认一级目录） |
+| `<Steam>/config/{lua,stplug-in}/<appid>.lua.bak-<%Y%m%d-%H%M%S>` | Lua 编辑器保存前的备份（`/api/lua-write` 每个副本各写一份，保存提示里会回显路径） |
 | `BASE_DIR/webui.log` | 前端 JS 报错回传 |
 | `BASE_DIR/crash.log` | 窗口启动失败时的 traceback |
 
@@ -249,17 +262,20 @@ USERPROFILE  = _check/home
 
 | 命令 | 覆盖 | 当前基线 |
 |---|---|---|
-| `python _check/api_smoke.py` | 进程内起服务（端口 8807）：静态资源、目录穿越、health/list/meta/inspect/job、来源矩阵、写操作拒绝、修改器搜索/详情/下载域名校验、已下载列表、打开/删除越界、工坊状态、下载任务走 job 队列（用假 `fetch` 验证 `progress`） | `PASS 36~37 / FAIL 0`（「封面可取」只在列表首行已有封面缓存时才跑，所以总数会差 1） |
-| `python _check/web_shot.py [tag]` | 无头 Edge 按 6 档尺寸/DPR + `?page=lib` + `?page=dl`（常规与最小宽度各一张）截图，输出 `_check/w_<tag>_{default,min,narrow,wide,dpr175,dpr200,lib,dl,dlmin}.png`，末尾 `ALL_OK` | 全部 OK，无横向滚动 |
-| `python _check/web_func.py` | 真开 pywebview 窗口（端口 8805），`evaluate_js` 点遍主要动作；进度写 `_check/_webfunc.log`，240s 看门狗 | `PASS 32 / FAIL 0` |
+| `python _check/api_smoke.py` | 进程内起服务（端口 8807）：静态资源、目录穿越、health/list/meta/inspect/job、来源矩阵、写操作拒绝、修改器搜索/详情/下载域名校验、已下载列表、打开/删除越界、工坊状态、下载任务走 job 队列（用假 `fetch` 验证 `progress`）、Lua 编辑（读取、括号/字符串/主 addappid/空内容拦截、准备期间 409、写入并生成 `.bak`、内容没变不写盘、打开不存在的文件夹；**不测** `/api/steam-restart` 和成功的 `/api/lua-open`，避免动用户的 Steam 和弹资源管理器） | `PASS 63~64 / FAIL 0`（「封面可取」只在列表首行已有封面缓存时才跑，所以总数会差 1） |
+| `python _check/web_shot.py [tag]` | 无头 Edge 按 7 档尺寸/DPR + `?page=lib`（常规与 1920 宽各一张）+ `?page=dl`（常规与最小宽度各一张）截图，输出 `_check/w_<tag>_{default,min,narrow,auto,wide,dpr175,dpr200,lib,libwide,dl,dlmin}.png`，末尾 `ALL_OK`；单张超时 90s，最多重试一次 | 全部 OK，无横向滚动 |
+| `python _check/web_func.py` | 真开 pywebview 窗口（端口 8805），`evaluate_js` 点遍主要动作；进度写 `_check/_webfunc.log`，240s 看门狗；跑完把夹具 lua 写回并删掉测试产生的 `.lua.bak-*` | `PASS 46 / FAIL 0` |
+| `node scripts/build-preview.cjs && node _check/preview_smoke.cjs` | 离线预览（`preview.html`，CDP 驱动无头 Edge）：四个页面、搜索/入库/重试、配置包导入撤销、诊断、日志筛选、六档尺寸布局，以及右键菜单、Lua 编辑器和侧边栏收起 | `PASS 94 / FAIL 0` |
 | `python _check/frozen_window.py [tag]` | 启动 `dist\SteamUnlock.exe`（端口 8810），核对窗口矩形在工作区内、图标已设、WebView2 进程在跑，BitBlt 截屏 | 窗口在工作区内、图标正常 |
 | `python _check/test_client.py` | 客户端清单解析 / 真实 CDN 下载 / 覆盖 / 回滚（只写临时目录） | 全 PASS |
 
-`web_shot.py` 的 6 档：default 1147×803 dpr1、min 520×460、narrow 700×560、wide 1920×1032、dpr175、dpr200；另有 `lib` / `dl` / `dlmin` 三张页面截图。
-`web_func.py` 覆盖：窗口位置/尺寸/图标/DPR、图标已注入、无横向滚动、降级按钮无需滚动可见、客户端确认弹层与取消、开关、折叠面板、内核安装（接受「Steam 正在运行」拒绝）、日志展开收起、添加游戏、列表/封面/占位、筛选、搜索、移除、下载页可打开、已下载列表与后端一致、下载页无横向滚动、列表「修改器」入口跳到下载页并预填、`/go?appid=` 深链、`webui.log` 无 JS 报错。
+`web_shot.py` 的 7 档：default 1147×803 dpr1、min 520×460、narrow 700×560、auto 880×700（侧栏自动收起）、wide 1920×1032、dpr175、dpr200；另有 `lib` / `libwide`（1920 宽的库页面）/ `dl` / `dlmin` 四张页面截图。
+`web_func.py` 覆盖：窗口位置/尺寸/图标/DPR、图标已注入、无横向滚动、降级按钮无需滚动可见、客户端确认弹层与取消、开关、内核安装（接受「Steam 正在运行」拒绝）、日志展开收起、无 Key 时「搜索 → 确认」入库给出提示、列表/封面/占位、统计卡与装饰卡已移除、封面收一档（≥3 列且 ≥160px）、筛选、按 App ID 搜索、右键菜单（标题与封面都能弹、Esc 关闭、查看详情开抽屉）、Lua 编辑器（行号、切换版本模式、Esc 关闭、保存生成 `.bak` 并提示重启、点「稍后」不重启 Steam）、移除、下载页可打开、已下载列表与后端一致、下载页无横向滚动、列表「修改器」入口跳到下载页并预填、侧边栏默认展开 / 收起成图标栏 / 刷新后仍在（跑完把 `nav` 偏好清回自动）、`/go?appid=` 深链、`webui.log` 无 JS 报错。
 
 注意：
 
+- 无头 Edge 的截图在这台机器上会偶发卡死（`web_shot.py` 单张超时后重试一次，`preview_smoke.cjs` 的 `shot()` 超时后跳过并打印 `SKIP screenshot …`）。截图只是留档，断言不依赖它；不要把超时当成界面回归。
+- `Emulation.setDeviceMetricsOverride` 改宽度后**不保证给页面派发 `resize`**（布局和 `innerWidth` 会变，事件可能不来）。`preview_smoke.cjs` 里验证侧栏随宽度变化时，改完宽度会显式 `window.dispatchEvent(new Event('resize'))`；真实窗口不受影响。
 - `web_func.py` 直接起服务、不走 `agent.main()`，所以**不会调用 `workshop_watch.start()`**，下载页的工坊徽标显示「未启动」是预期结果，不是 bug。
 - 测试**不真实下载**第三方修改器（`api_smoke` 把 `trainer_manager.fetch` 换成假实现）；真实下载只在用户在界面上点「下载」时发生。
 
@@ -270,11 +286,12 @@ USERPROFILE  = _check/home
 
 1. `.bat` 是 CRLF；`build.bat` 能跑通（`dist\SteamUnlock.exe` 重新生成）。
 2. `python _check/api_smoke.py` → `FAIL 0`。
-3. `python _check/web_shot.py <tag>` → `ALL_OK`，6 档截图里没有横向滚动、没有内容被裁掉。
+3. `python _check/web_shot.py <tag>` → `ALL_OK`，7 档截图里没有横向滚动、没有内容被裁掉。
 4. 动了交互就跑 `python _check/web_func.py` → `FAIL 0`。
-5. 动了打包或窗口外壳就重跑 `build.bat` + `python _check/frozen_window.py`。
-6. 清掉测试产物：`dist/webui.log`、`_check/_edgeprof_*`、`_check/_webfunc.*`。
-7. 没有动到真实 Steam 目录，也没有杀用户的 Steam。
+5. 动了 `webui/` 或 `preview.js` 就重跑 `node scripts/build-preview.cjs && node _check/preview_smoke.cjs` → `FAIL 0`。
+6. 动了打包或窗口外壳就重跑 `build.bat` + `python _check/frozen_window.py`。
+7. 清掉测试产物：`dist/webui.log`、`_check/_edgeprof_*`、`_check/_webfunc.*`。
+8. 没有动到真实 Steam 目录，也没有杀用户的 Steam。
 
 ## 10. 常见改动落点速查
 
@@ -291,3 +308,5 @@ USERPROFILE  = _check/home
 | 改客户端下载 / 覆盖 / 回滚 | `steam_client.py` |
 | 改修改器抓取 / 下载 / 落盘 | `trainer_manager.py`（`agent.py` 通过 `trainer_manager.*` 调用，job 逻辑在 `agent.py` 的 `start_trainer_get` / `_run_trainer`） |
 | 改下载页（修改器卡片 / 已下载列表 / 工坊面板） | `webui/index.html` + `webui/app.css`（`.tlist` `.trow` `.tfiles` `.evt`）+ `webui/app.js`（`/* 修改器 / 下载 */` 与 `/* 工坊自动修补 */` 两段） |
+| 改右键菜单 / Lua 编辑器 | `webui/index.html`（`#ctxMenu` `#luaEditor`）+ `webui/app.css`（`.ctx-menu` `.lua-*`）+ `webui/app.js`（`/* 游戏卡右键菜单 */` 与 `/* Lua 编辑器 */` 两段）+ `agent.py`（`lua_read` / `lua_write` / `open_lua_dir` / `restart_steam`）+ `webui/preview.js` |
+| 改侧边栏收起 / 表面质感 | `webui/index.html`（`#btnNavToggle`、`.nav-text`、`data-tip`）+ `webui/app.css`（`@media (min-width: 761px)` 里的 `.is-nav-collapsed`、`.nav-toggle`、`--wash-1` / `--wash-2` / `--shadow-card`）+ `webui/app.js`（`applyNav()` / `state.navManual` / `savePrefs()`）；不要为此动 `app_web.py` |

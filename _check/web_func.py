@@ -23,6 +23,34 @@ import app_web    # noqa: E402
 LOGFILE = os.path.join(ROOT, "webui.log")
 PROG = os.path.join(ROOT, "_check", "_webfunc.log")
 RESULTS = []
+RESTORE = []
+CLEANUP = []
+
+
+def backup_files():
+    out = []
+    for d in (agent.engine.LUA_DIR_OST, agent.engine.STPLUGIN_DIR):
+        if os.path.isdir(d):
+            out += [os.path.join(d, n) for n in os.listdir(d) if ".lua.bak-" in n]
+    return out
+
+
+def restore_fixture():
+    """移除步骤会删掉夹具里的 lua；跑完写回去，夹具不会越跑越少。
+    逆序写回，同一个文件有多份快照时最早的那份最终生效。"""
+    for path, data in reversed(RESTORE):
+        try:
+            with open(path, "wb") as f:
+                f.write(data)
+        except Exception as e:
+            note("RESTORE_FAIL %s %s" % (path, e))
+    del RESTORE[:]
+    for path in CLEANUP:
+        try:
+            os.remove(path)
+        except Exception as e:
+            note("CLEANUP_FAIL %s %s" % (path, e))
+    del CLEANUP[:]
 
 
 def note(msg):
@@ -50,6 +78,14 @@ def js(win, body):
     return val
 
 
+def wait(win, expr, tries=40, step=0.25):
+    for _ in range(tries):
+        if js(win, "return " + expr):
+            return True
+        time.sleep(step)
+    return False
+
+
 def rect(hwnd):
     r = wintypes.RECT()
     ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(r))
@@ -73,6 +109,8 @@ def driver():
         import traceback
         note("DRIVER_ERROR " + traceback.format_exc())
         check("驱动脚本无异常", False, repr(e)[:200])
+    finally:
+        restore_fixture()
     try:
         win.destroy()
     except Exception:
@@ -151,14 +189,6 @@ def steps(win):
     off = js(win, "return document.getElementById('tgKill').getAttribute('aria-checked')")
     check("开关可切换", on == "true" and off == "false", "%s/%s" % (on, off))
 
-    # ---------- 书签折叠 ----------
-    js(win, "document.querySelector('.fold > summary').click(); return 1")
-    time.sleep(0.3)
-    opened = js(win, "return document.querySelector('.fold').open")
-    js(win, "document.querySelector('.fold > summary').click(); return 1")
-    time.sleep(0.3)
-    check("书签小工具可折叠", opened and not js(win, "return document.querySelector('.fold').open"))
-
     # ---------- 安装内核（本机 Steam 在跑时后端会拒绝，这是正确行为） ----------
     js(win, "document.getElementById('btnKernel').click(); return 1")
     for _ in range(60):
@@ -184,17 +214,28 @@ def steps(win):
     h0 = js(win, "return document.querySelector('.log-body').clientHeight")
     js(win, "document.getElementById('btnExpand').click(); return 1")
     time.sleep(0.9)
+    o1 = js(win, "return document.getElementById('logdock').classList.contains('is-open')")
     h1 = js(win, "return document.querySelector('.log-body').clientHeight")
     js(win, "document.getElementById('btnExpand').click(); return 1")
     time.sleep(0.9)
+    o2 = js(win, "return document.getElementById('logdock').classList.contains('is-open')")
     h2 = js(win, "return document.querySelector('.log-body').clientHeight")
-    check("日志可展开收起", h1 != h0 and h2 == h0,
-          "h0=%s h1=%s h2=%s" % (h0, h1, h2))
+    check("日志可展开收起", o1 and not o2 and h1 > h2 > 0,
+          "open=%s/%s h0=%s h1=%s h2=%s" % (o1, o2, h0, h1, h2))
 
-    # ---------- 无 Key 入库：应给出失败提示 ----------
-    js(win, """document.getElementById('appInput').value = '1942280';
-               document.getElementById('btnGo').click(); return 1""")
-    time.sleep(2.0)
+    # ---------- 无 Key 入库：搜索 → 确认，应给出失败提示 ----------
+    probe = str((agent.list_rows() or [{}])[0].get("appid") or "1942280")
+    js(win, """document.getElementById('appInput').value = '%s';
+               document.getElementById('btnGo').click(); return 1""" % probe)
+    for _ in range(80):
+        time.sleep(0.5)
+        if js(win, "return document.getElementById('bJob').textContent") != "搜索中":
+            break
+    js(win, "document.getElementById('btnConfirmGo').click(); return 1")
+    for _ in range(80):
+        time.sleep(0.5)
+        if js(win, "return document.getElementById('bJob').textContent") not in ("提交中", "进行中"):
+            break
     add = js(win, """return JSON.stringify({
         badge: document.getElementById('bJob').textContent,
         result: document.getElementById('result').hidden ? '' :
@@ -215,11 +256,26 @@ def steps(win):
         rows: document.querySelectorAll('#libList .row').length,
         covers: document.querySelectorAll('#libList img.row-cover').length,
         ph: document.querySelectorAll('#libList .row-cover-ph').length,
-        all: document.getElementById('stAll').textContent,
+        all: document.getElementById('navLibraryCount').textContent,
         hidden: document.getElementById('page-lib').hidden });""")
     check("库页面有行", lib["rows"] > 0 and not lib["hidden"], lib)
     check("封面/占位都渲染", lib["covers"] + lib["ph"] == lib["rows"],
           "img=%d ph=%d" % (lib["covers"], lib["ph"]))
+
+    slim = js(win, """return JSON.stringify({
+        stats: document.querySelectorAll('#page-lib .stats, #page-lib .stat').length,
+        note: document.querySelectorAll('.sidebar-note').length,
+        drop: document.querySelectorAll('#packageDrop').length,
+        read: !!document.getElementById('btnReadFile'),
+        help: !!document.getElementById('btnHelp'),
+        cols: getComputedStyle(document.getElementById('libList')).gridTemplateColumns.split(' ').length,
+        cover: Math.round(document.querySelector('#libList .row-cover, #libList .row-cover-ph').getBoundingClientRect().width) });""")
+    check("统计卡与装饰卡已移除",
+          slim["stats"] == 0 and slim["note"] == 0 and slim["drop"] == 0
+          and slim["read"] and slim["help"], slim)
+    check("封面收一档（≥3 列且不小于 160px）",
+          slim["cols"] >= 3 and slim["cover"] >= 160,
+          "cols=%d cover=%dpx" % (slim["cols"], slim["cover"]))
 
     js(win, "document.querySelector('#segFilter [data-filter=\"installed\"]').click(); return 1")
     time.sleep(0.4)
@@ -229,18 +285,148 @@ def steps(win):
     allrows = js(win, "return document.querySelectorAll('#libList .row').length")
     check("筛选已安装", 0 < inst < allrows, "installed=%d all=%d" % (inst, allrows))
 
+    target = js(win, "return document.querySelector('#libList .row').dataset.appid")
     js(win, """const s = document.getElementById('searchInput');
-               s.value = '100027'; s.dispatchEvent(new Event('input')); return 1""")
+               s.value = '%s'; s.dispatchEvent(new Event('input')); return 1""" % target)
     time.sleep(0.4)
     found = js(win, "return document.querySelectorAll('#libList .row').length")
     js(win, """const s = document.getElementById('searchInput');
                s.value = ''; s.dispatchEvent(new Event('input')); return 1""")
     time.sleep(0.4)
-    check("搜索按 App ID", found == 1, "found=%d" % found)
+    check("搜索按 App ID", found == 1, "appid=%s found=%d" % (target, found))
+
+    # ---------- 右键菜单 ----------
+    ctx_id = js(win, "return document.querySelector('#libList .row').dataset.appid")
+    js(win, r"""const t = document.querySelector('#libList .row .row-title');
+               t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 240}));
+               return 1""")
+    time.sleep(0.4)
+    ctx = js(win, """const m = document.getElementById('ctxMenu'); const r = m.getBoundingClientRect();
+        return JSON.stringify({
+          hidden: m.hidden,
+          items: [...m.querySelectorAll('.ctx-item')].map((b) => b.textContent.trim()),
+          danger: m.querySelectorAll('.ctx-item.is-danger').length,
+          focus: document.activeElement === m.querySelector('.ctx-item'),
+          inView: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight });""")
+    check("右键菜单在标题上弹出",
+          (not ctx["hidden"]) and ctx["items"] == ["查看详情", "获取清单", "打开所在文件夹", "编辑 Lua", "移除"]
+          and ctx["danger"] == 1 and ctx["focus"] and ctx["inView"], ctx)
+    js(win, "document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return 1")
+    time.sleep(0.3)
+    check("Esc 关闭右键菜单", js(win, "return document.getElementById('ctxMenu').hidden"))
+    js(win, """const t = document.querySelector('#libList .row .row-cover, #libList .row .row-cover-ph');
+               t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 12, clientY: 12}));
+               return 1""")
+    time.sleep(0.4)
+    ctx2 = js(win, """const m = document.getElementById('ctxMenu'); const r = m.getBoundingClientRect();
+        return JSON.stringify({ hidden: m.hidden, left: Math.round(r.left), top: Math.round(r.top) });""")
+    check("右键菜单在封面上弹出", (not ctx2["hidden"]) and ctx2["left"] >= 0 and ctx2["top"] >= 0, ctx2)
+    js(win, "document.querySelector('#ctxMenu [data-ctx=\"detail\"]').click(); return 1")
+    wait(win, "!document.getElementById('drawer').hidden")
+    dr = js(win, r"""return JSON.stringify({
+        hidden: document.getElementById('drawer').hidden,
+        inert: document.getElementById('app').inert,
+        appid: (document.getElementById('detailBody').textContent.match(/App ID\s*(\d+)/) || [])[1] || '' });""")
+    check("右键查看详情打开抽屉", (not dr["hidden"]) and dr["inert"] and dr["appid"] == ctx_id, dr)
+    js(win, "document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return 1")
+    time.sleep(0.3)
+    check("Esc 关闭抽屉",
+          js(win, "return document.getElementById('drawer').hidden && !document.getElementById('app').inert"))
+    js(win, r"""const t = document.querySelector('#libList .row .row-title');
+               t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 240}));
+               return 1""")
+    time.sleep(0.3)
+
+    # ---------- Lua 编辑器 ----------
+    js(win, "document.querySelector('#ctxMenu [data-ctx=\"lua\"]').click(); return 1")
+    wait(win, "!document.getElementById('luaEditor').hidden")
+    ed = js(win, """const t = document.getElementById('luaText');
+        return JSON.stringify({
+          hidden: document.getElementById('luaEditor').hidden,
+          title: document.getElementById('luaTitle').textContent,
+          path: document.getElementById('luaPath').textContent,
+          lines: t.value.split('\\n').length,
+          gutter: document.getElementById('luaGutter').childElementCount,
+          inert: document.getElementById('app').inert,
+          font: getComputedStyle(t).fontFamily });""")
+    check("Lua 编辑器打开",
+          (not ed["hidden"]) and ctx_id in ed["path"] and ed["lines"] > 1
+          and ed["gutter"] == ed["lines"] and ed["inert"] and "monospace" in ed["font"], ed)
+    js(win, r"""const t = document.getElementById('luaText');
+               t.value = t.value + 'setManifestid(1, "1234567890123456780")\n';
+               t.dispatchEvent(new Event('input')); return 1""")
+    time.sleep(0.3)
+    grown = js(win, "return document.getElementById('luaGutter').childElementCount")
+    mode_js = r"""const t = document.getElementById('luaText');
+        return JSON.stringify({ active: /^[ \t]*setManifestid\(/m.test(t.value),
+                                commented: /^[ \t]*--[ \t]*setManifestid\(/m.test(t.value),
+                                hint: document.getElementById('luaModeHint').textContent });"""
+    js(win, "document.getElementById('btnLuaMode').click(); return 1")
+    time.sleep(0.3)
+    mode_off = js(win, mode_js)
+    js(win, "document.getElementById('btnLuaMode').click(); return 1")
+    time.sleep(0.3)
+    mode_on = js(win, mode_js)
+    check("切换版本模式注释/还原",
+          grown == ed["lines"] + 1 and mode_off["commented"] and not mode_off["active"]
+          and "自动" in mode_off["hint"] and mode_on["active"] and not mode_on["commented"]
+          and "固定" in mode_on["hint"],
+          "grown=%d off=%s on=%s" % (grown, mode_off, mode_on))
+    js(win, "document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return 1")
+    time.sleep(0.3)
+    check("Esc 关闭编辑器",
+          js(win, "return document.getElementById('luaEditor').hidden && !document.getElementById('app').inert"))
+
+    # ---------- 保存 Lua：生成备份 + 重启提示（只点「稍后」，不重启 Steam） ----------
+    for d in (agent.engine.LUA_DIR_OST, agent.engine.STPLUGIN_DIR):
+        p = os.path.join(d, "%s.lua" % ctx_id)
+        if os.path.exists(p):
+            with open(p, "rb") as f:
+                RESTORE.append((p, f.read()))
+    baks_before = set(backup_files())
+    js(win, r"""const t = document.querySelector('#libList .row .row-title');
+               t.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: 300, clientY: 240}));
+               return 1""")
+    time.sleep(0.3)
+    js(win, "document.querySelector('#ctxMenu [data-ctx=\"lua\"]').click(); return 1")
+    wait(win, "!document.getElementById('luaEditor').hidden")
+    js(win, r"""const t = document.getElementById('luaText');
+               t.value = t.value + '-- web_func\n';
+               t.dispatchEvent(new Event('input')); return 1""")
+    time.sleep(0.2)
+    js(win, "document.getElementById('btnLuaSave').click(); return 1")
+    wait(win, "document.getElementById('modal').classList.contains('is-open')")
+    sv = js(win, """return JSON.stringify({
+        open: document.getElementById('modal').classList.contains('is-open'),
+        title: document.getElementById('modalTitle').textContent,
+        ok: document.getElementById('modalOk').textContent,
+        cancel: document.getElementById('modalCancel').textContent,
+        info: document.getElementById('modalInfo').textContent,
+        editor: document.getElementById('luaEditor').hidden });""")
+    new_baks = [p for p in backup_files() if p not in baks_before]
+    CLEANUP.extend(new_baks)
+    check("保存后提示重启 Steam",
+          sv["open"] and "重启 Steam" in sv["title"] and sv["ok"] == "立即重启 Steam"
+          and sv["cancel"] == "稍后" and ".lua.bak-" in sv["info"] and sv["editor"]
+          and len(new_baks) >= 1, "modal=%s baks=%d" % (sv, len(new_baks)))
+    js(win, "document.getElementById('modalCancel').click(); return 1")
+    time.sleep(0.8)
+    later = js(win, """return JSON.stringify({
+        open: document.getElementById('modal').classList.contains('is-open'),
+        inert: document.getElementById('app').inert,
+        log: document.getElementById('logScroll').textContent.slice(-300) });""")
+    check("选「稍后」不重启 Steam",
+          (not later["open"]) and (not later["inert"])
+          and "已启动 Steam" not in later["log"] and "已结束 Steam" not in later["log"], later)
 
     # ---------- 移除一行 ----------
     n0 = js(win, "return document.querySelectorAll('#libList .row').length")
     appid = js(win, "return document.querySelector('#libList .row').dataset.appid")
+    for d in (agent.engine.LUA_DIR_OST, agent.engine.STPLUGIN_DIR):
+        p = os.path.join(d, "%s.lua" % appid)
+        if os.path.exists(p):
+            with open(p, "rb") as f:
+                RESTORE.append((p, f.read()))
     js(win, "document.querySelector('#libList .row [data-act=\"remove\"]').click(); return 1")
     time.sleep(0.5)
     mo = js(win, """return JSON.stringify({
@@ -278,13 +464,37 @@ def steps(win):
         time.sleep(0.4)
         if js(win, "return document.querySelectorAll('#libList .row').length"):
             break
-    rowname = js(win, "return document.querySelector('#libList .row .row-title').textContent")
+    rowinfo = js(win, """const r = document.querySelector('#libList .row');
+        return JSON.stringify({ title: r.querySelector('.row-title').textContent,
+                                appid: r.dataset.appid });""")
     js(win, "document.querySelector('#libList .row [data-act=\"trainer\"]').click(); return 1")
     time.sleep(1.5)
     tr = js(win, """return JSON.stringify({
         page: document.querySelector('#nav .seg-btn.is-active').dataset.page,
         v: document.getElementById('trInput').value });""")
-    check("列表入口跳到下载页并预填", tr["page"] == "dl" and tr["v"] == rowname, tr)
+    check("列表入口跳到下载页并预填",
+          tr["page"] == "dl" and tr["v"] in (rowinfo["title"], rowinfo["appid"]), tr)
+
+    # ---------- 侧边栏收起 ----------
+    nav_js = r"""return JSON.stringify({
+        w: innerWidth,
+        collapsed: document.getElementById('app').classList.contains('is-nav-collapsed'),
+        width: Math.round(document.querySelector('.sidebar').getBoundingClientRect().width),
+        text: getComputedStyle(document.querySelector('#nav .seg-btn .nav-text')).display,
+        active: document.querySelector('#nav .seg-btn.is-active').dataset.page,
+        tip: getComputedStyle(document.querySelector('#nav .seg-btn.is-active'), '::after').content,
+        expanded: document.getElementById('btnNavToggle').getAttribute('aria-expanded'),
+        stored: (JSON.parse(localStorage.getItem('steam-unlock.preferences.v1') || '{}')).nav });"""
+    nav0 = js(win, nav_js)
+    js(win, "document.getElementById('btnNavToggle').click(); return 1")
+    time.sleep(0.5)
+    nav1 = js(win, nav_js)
+    check("侧边栏默认展开",
+          (not nav0["collapsed"]) and nav0["width"] == 212 and nav0["expanded"] == "true", nav0)
+    check("收起成图标栏并保留当前页高亮",
+          nav1["collapsed"] and nav1["width"] == 64 and nav1["text"] == "none"
+          and nav1["active"] == "dl" and nav1["tip"] == '"工具"'
+          and nav1["expanded"] == "false" and nav1["stored"] is True, nav1)
 
     # ---------- 书签小工具 /go 链路 ----------
     win.load_url("http://127.0.0.1:%d/go?appid=1942280" % agent.PORT)
@@ -293,6 +503,10 @@ def steps(win):
         v: document.getElementById('appInput').value,
         badge: document.getElementById('bJob').textContent });""")
     check("/go 预填并自动提交", go["v"] == "1942280" and go["badge"] != "空闲", go)
+
+    nav2 = js(win, nav_js)
+    check("收起状态刷新后仍在", nav2["collapsed"] and nav2["width"] == 64, nav2)
+    js(win, "state.navManual = null; savePrefs(); applyNav(); return 1")
 
     # ---------- 前端报错回传 ----------
     errs = ""

@@ -27,6 +27,7 @@ SHOTS = [
     ("default", 1147, 803, 1.0),
     ("min", 520, 460, 1.0),
     ("narrow", 700, 560, 1.0),
+    ("auto", 880, 700, 1.0),
     ("wide", 1920, 1032, 1.0),
     ("dpr175", 1147, 803, 1.75),
     ("dpr200", 1147, 803, 2.0),
@@ -60,12 +61,19 @@ def shot(name, w, h, dpr, url=None):
         "--screenshot=" + out,
         url or ("http://127.0.0.1:%d/" % PORT),
     ]
-    p = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    err = ""
+    for attempt in range(2):
+        try:
+            p = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            err = p.stderr or ""
+            break
+        except subprocess.TimeoutExpired:
+            err = "timeout after 90s (attempt %d)" % (attempt + 1)
     ok = os.path.exists(out) and os.path.getsize(out) > 1000
     print("%-9s %4dx%-4d dpr=%-4s -> %s %s" % (name, w, h, dpr,
                                                "OK" if ok else "FAIL",
                                                os.path.getsize(out) if ok else
-                                               (p.stderr or "")[:200]))
+                                               err[:200]))
     return ok
 
 
@@ -86,6 +94,8 @@ def main():
             ok = shot(name, w, hh, dpr) and ok
         # 库页面
         ok = shot("lib", 1147, 803, 1.0,
+                  "http://127.0.0.1:%d/?page=lib" % PORT) and ok
+        ok = shot("libwide", 1920, 1032, 1.0,
                   "http://127.0.0.1:%d/?page=lib" % PORT) and ok
         # 下载页面
         ok = shot("dl", 1147, 803, 1.0,

@@ -43,6 +43,7 @@ const state = {
   view: prefs.view === 'list' ? 'list' : 'grid',
   theme: ['system', 'light', 'dark'].includes(prefs.theme) ? prefs.theme : 'system',
   motion: !!prefs.motion,
+  navManual: typeof prefs.nav === 'boolean' ? prefs.nav : null,
   submitting: false,
   activeGame: null,
   jobStarted: 0,
@@ -51,7 +52,17 @@ const state = {
   detailAppid: null,
 };
 
-function savePrefs() { writeLocal(PREFS_KEY, {view: state.view, theme: state.theme, motion: state.motion}); }
+function savePrefs() { writeLocal(PREFS_KEY, {view: state.view, theme: state.theme, motion: state.motion, nav: state.navManual}); }
+function applyNav() {
+  const w = window.innerWidth;
+  const collapsed = w >= 761 && (state.navManual === null ? w < 900 : state.navManual);
+  $('app').classList.toggle('is-nav-collapsed', collapsed);
+  const btn = $('btnNavToggle');
+  btn.setAttribute('aria-expanded', String(!collapsed));
+  btn.setAttribute('aria-label', collapsed ? '展开侧边栏' : '收起侧边栏');
+  btn.title = collapsed ? '展开侧边栏' : '收起侧边栏';
+  btn.innerHTML = icon(collapsed ? 'chevronRight' : 'chevronLeft', 18);
+}
 function applyTheme() {
   const dark = state.theme === 'dark' || (state.theme === 'system' && systemTheme.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
@@ -290,6 +301,7 @@ function confirmDialog(o) {
     $('modalInfo').textContent = o.info || '';
     $('modalOk').textContent = o.ok || '确定';
     $('modalOk').className = 'btn ' + (o.tone === 'bad' ? 'btn-danger' : 'btn-primary');
+    $('modalCancel').textContent = o.cancel || '取消';
     $('modalCancel').hidden = !!o.single;
     $('modal').hidden = false;
     $('modal').classList.add('is-open');
@@ -869,10 +881,7 @@ function renderList() {
   $('segFilter').querySelectorAll('.seg-btn').forEach((b) => {
     b.textContent = labels[b.dataset.filter] + ' ' + c[b.dataset.filter];
   });
-  $('stAll').textContent = c.all;
   $('navLibraryCount').textContent = c.all;
-  $('stInstalled').textContent = c.installed;
-  $('stTodo').textContent = c.todo;
   $('libSummary').textContent = c.all ? c.all + ' 个游戏 · ' + c.installed + ' 已安装' : '—';
   $('libBar').toggleAttribute('disabled', !c.all);
 
@@ -1010,6 +1019,161 @@ function closeDrawer() {
     (current || $('tab-lib')).focus();
   }
   drawerReturn = null;
+}
+
+/* ───────────────────────── 游戏卡右键菜单 ───────────────────────── */
+
+const CTX_ITEMS = [
+  { id: 'detail', label: '查看详情', ico: 'list' },
+  { id: 'update', label: '获取清单', ico: 'download' },
+  { id: 'open', label: '打开所在文件夹', ico: 'folder' },
+  { id: 'lua', label: '编辑 Lua', ico: 'terminal' },
+  { id: 'remove', label: '移除', ico: 'trash', danger: true },
+];
+
+let ctxAppid = '';
+
+function openContextMenu(e, appid) {
+  ctxAppid = String(appid);
+  const menu = $('ctxMenu');
+  menu.innerHTML = CTX_ITEMS.map((it) =>
+    '<button class="ctx-item' + (it.danger ? ' is-danger' : '') + '" role="menuitem" data-ctx="' + it.id + '">'
+    + icon(it.ico, 15) + '<span>' + it.label + '</span></button>').join('');
+  menu.hidden = false;
+  menu.style.left = Math.max(8, Math.min(e.clientX, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(e.clientY, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+  const first = menu.querySelector('.ctx-item');
+  if (first) first.focus();
+}
+
+function closeContextMenu() {
+  const menu = $('ctxMenu');
+  if (!menu || menu.hidden) return;
+  menu.hidden = true;
+  ctxAppid = '';
+}
+
+async function ctxAction(id, appid) {
+  if (id === 'detail') {
+    const trigger = $('libList').querySelector('[data-appid="' + CSS.escape(appid) + '"] [data-act="detail"]');
+    openDetail(appid, trigger || document.activeElement);
+  } else if (id === 'update') await updateGame(appid);
+  else if (id === 'open') await openLuaFolder(appid);
+  else if (id === 'lua') await openLuaEditor(appid);
+  else await removeGame(appid);
+}
+
+async function openLuaFolder(appid) {
+  try {
+    const r = await api('/api/lua-open', { appid: appid });
+    if (r.ok) toast('已打开 ' + r.msg);
+    else toast(r.msg || '打开失败', true);
+  } catch (e) {
+    toast(e.message || '打开失败', true);
+  }
+}
+
+/* ───────────────────────── Lua 编辑器 ───────────────────────── */
+
+let luaState = null;
+let luaReturn = null;
+
+async function openLuaEditor(appid) {
+  let d;
+  try {
+    d = await api('/api/lua-read?appid=' + encodeURIComponent(appid));
+  } catch (e) {
+    toast(e.message || '读取 Lua 失败', true);
+    return;
+  }
+  const row = state.rows.find((r) => String(r.appid) === String(appid));
+  luaState = { appid: String(appid), path: d.path, copies: (d.files || []).length };
+  luaReturn = document.activeElement;
+  $('luaTitle').textContent = '编辑 Lua · ' + ((row && row.name) || 'App ID ' + appid);
+  $('luaPath').textContent = d.path + (luaState.copies > 1 ? '（另有 ' + (luaState.copies - 1) + ' 个副本，保存时一起更新）' : '');
+  $('luaText').value = d.text || '';
+  $('luaHint').textContent = '';
+  $('luaHint').classList.remove('is-bad');
+  $('luaModeHint').textContent = '';
+  renderLuaGutter();
+  $('luaEditor').hidden = false;
+  $('app').inert = true;
+  $('luaText').scrollTop = 0;
+  $('luaText').focus();
+}
+
+function closeLuaEditor() {
+  if ($('luaEditor').hidden) return;
+  $('luaEditor').hidden = true;
+  $('app').inert = false;
+  luaState = null;
+  if (luaReturn && luaReturn.isConnected) luaReturn.focus();
+  luaReturn = null;
+}
+
+function renderLuaGutter() {
+  const lines = $('luaText').value.split('\n').length;
+  const gutter = $('luaGutter');
+  if (gutter.childElementCount === lines) return;
+  let html = '';
+  for (let i = 1; i <= lines; i++) html += '<span>' + i + '</span>';
+  gutter.innerHTML = html;
+}
+
+function toggleLuaMode() {
+  const active = /^[ \t]*setManifestid\(/;
+  const commented = /^[ \t]*--[ \t]*setManifestid\(/;
+  const lines = $('luaText').value.split('\n');
+  const turnOff = lines.some((l) => active.test(l));
+  if (!turnOff && !lines.some((l) => commented.test(l))) {
+    toast('这个配置里没有 setManifestid 行', true);
+    return;
+  }
+  $('luaText').value = lines.map((l) => {
+    if (turnOff) return active.test(l) ? l.replace(/^([ \t]*)/, '$1--') : l;
+    return commented.test(l) ? l.replace(/^([ \t]*)--[ \t]?/, '$1') : l;
+  }).join('\n');
+  renderLuaGutter();
+  $('luaModeHint').textContent = turnOff ? '已注释全部 setManifestid：Steam 自动挑版本' : '已启用全部 setManifestid：固定到指定版本';
+}
+
+async function saveLua() {
+  if (!luaState) return;
+  const btn = $('btnLuaSave');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/lua-write', { appid: luaState.appid, text: $('luaText').value });
+    const appid = luaState.appid;
+    closeLuaEditor();
+    if (!r.changed) { toast(r.message || '内容没有变化'); return; }
+    log('已保存 appid ' + appid + ' 的 Lua 配置');
+    const restart = await confirmDialog({
+      title: '已保存，重启 Steam 后生效',
+      text: r.message,
+      info: '备份：\n' + (r.files || []).map((f) => f.backup).join('\n'),
+      ok: '立即重启 Steam',
+      cancel: '稍后',
+      tone: 'info',
+    });
+    if (restart) await restartSteam();
+    loadList();
+  } catch (e) {
+    $('luaHint').textContent = e.message || '保存失败';
+    $('luaHint').classList.add('is-bad');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function restartSteam() {
+  try {
+    const r = await api('/api/steam-restart', {});
+    const steps = r.steps || [];
+    log(steps.join('\n'), r.ok ? null : 'error');
+    toast(r.ok ? (steps[steps.length - 1] || '已重启 Steam') : '重启失败，请查看日志', !r.ok);
+  } catch (e) {
+    toast(e.message || '重启失败', true);
+  }
 }
 
 function renderDetail() {
@@ -1322,6 +1486,7 @@ function init() {
   $('keyLink').href = KEY_URL;
   hydrateIcons();
   applyTheme();
+  applyNav();
   setJourney(0);
   if (!window.SU_PREVIEW) {
     const saved = readLocal(RECENT_KEY, []);
@@ -1338,6 +1503,12 @@ function init() {
   $('btnTheme').onclick = () => changeTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
   systemTheme.addEventListener('change', () => { if (state.theme === 'system') applyTheme(); });
   $('tgMotion').onclick = () => { state.motion = !state.motion; savePrefs(); applyTheme(); };
+  $('btnNavToggle').onclick = () => {
+    state.navManual = !$('app').classList.contains('is-nav-collapsed');
+    savePrefs();
+    applyNav();
+  };
+  window.addEventListener('resize', applyNav);
   $('btnQuickSearch').onclick = focusSearch;
   $('btnHelp').onclick = showHelp;
   $('btnHomeLibrary').onclick = $('btnResultLibrary').onclick = () => switchPage('lib');
@@ -1431,6 +1602,8 @@ function init() {
   document.addEventListener('keydown', (e) => {
     if (modalResolve) { if (e.key === 'Escape') { e.preventDefault(); closeModal(false); } else trapFocus(e, $('modal')); return; }
     if (!$('drawer').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeDrawer(); } else trapFocus(e, $('drawer')); return; }
+    if (!$('luaEditor').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeLuaEditor(); } else trapFocus(e, $('luaEditor')); return; }
+    if (!$('ctxMenu').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeContextMenu(); } return; }
     const typing = e.target instanceof Element && e.target.closest('input,textarea,select,[contenteditable="true"]');
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); focusSearch(); }
     else if (e.altKey && /^[1-4]$/.test(e.key)) { e.preventDefault(); switchPage(['home','lib','dl','settings'][Number(e.key)-1]); }
@@ -1448,6 +1621,31 @@ function init() {
       openTrainerFor(state.rows.find((r) => String(r.appid) === String(appid)));
     } else runAction(() => removeGame(appid));
   });
+
+  $('libList').addEventListener('contextmenu', (e) => {
+    const row = e.target.closest('.row');
+    if (!row) return;
+    e.preventDefault();
+    openContextMenu(e, row.dataset.appid);
+  });
+  $('ctxMenu').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ctx]');
+    if (!b) return;
+    const appid = ctxAppid;
+    closeContextMenu();
+    runAction(() => ctxAction(b.dataset.ctx, appid));
+  });
+  document.addEventListener('click', (e) => { if (!$('ctxMenu').contains(e.target)) closeContextMenu(); });
+  window.addEventListener('blur', closeContextMenu);
+  $('main').addEventListener('scroll', closeContextMenu, { passive: true });
+
+  $('btnCloseLua').onclick = closeLuaEditor;
+  $('btnLuaCancel').onclick = closeLuaEditor;
+  $('btnLuaSave').onclick = () => runAction(saveLua);
+  $('btnLuaMode').onclick = toggleLuaMode;
+  $('luaText').addEventListener('input', renderLuaGutter);
+  $('luaText').addEventListener('scroll', () => { $('luaGutter').scrollTop = $('luaText').scrollTop; });
+  $('luaEditor').addEventListener('click', (e) => { if (e.target === $('luaEditor')) closeLuaEditor(); });
 
   document.addEventListener('error', (e) => {
     if (e.target.tagName !== 'IMG') return;

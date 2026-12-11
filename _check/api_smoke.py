@@ -243,6 +243,43 @@ def main():
     finally:
         agent.trainer_manager.fetch = real_fetch
 
+    # ---- Lua 编辑（不会真的打开资源管理器，也不会重启 Steam） ----
+    code, body = call("GET", "/api/lua-read?appid=100029")
+    check("读取 Lua", code == 200 and "addappid(100029)" in (body.get("text") or "")
+          and (body.get("files") or [{}])[0].get("path", "").endswith("100029.lua"), code)
+    code, body = call("GET", "/api/lua-read?appid=999999")
+    check("读取不存在的 Lua 400", code == 400, code)
+    code, body = call("GET", "/api/lua-read?appid=../x")
+    check("读取越界 appid 400", code == 400, code)
+    code, body = call("POST", "/api/lua-write", {"appid": "100029", "text": "addappid(100029\n"})
+    check("括号没闭合被拦下", code == 400 and "没有闭合" in body.get("error", ""), body.get("error"))
+    code, body = call("POST", "/api/lua-write",
+                      {"appid": "100029", "text": 'addappid(100029, 1, "abc)\n'})
+    check("字符串没闭合被拦下", code == 400 and "字符串" in body.get("error", ""), body.get("error"))
+    code, body = call("POST", "/api/lua-write", {"appid": "100029", "text": "addappid(100030)\n"})
+    check("缺主 addappid 被拦下", code == 400 and "addappid" in body.get("error", ""), body.get("error"))
+    code, body = call("POST", "/api/lua-write", {"appid": "100029", "text": "   \n"})
+    check("空内容被拦下", code == 400, code)
+    with patch.object(agent, "configuration_busy", return_value=True):
+        code, body = call("POST", "/api/lua-write", {"appid": "100029", "text": "addappid(100029)\n"})
+    check("准备期间拒绝改配置", code == 409, code)
+
+    lua_path = os.path.join(FAKE_STEAM, "config", "stplug-in", "100029.lua")
+    before = open(lua_path, "rb").read()
+    new_text = ('addappid(100029)\n'
+                'addappid(1001, 1, "%s")\n' % ("0" * 63 + "1"))
+    nl = "\r\n" if b"\r\n" in before else "\n"
+    expected = nl.join(new_text.split("\n")).encode("utf-8")
+    code, body = call("POST", "/api/lua-write", {"appid": "100029", "text": new_text})
+    backup = ((body.get("files") or [{}])[0]).get("backup", "")
+    check("写入 Lua 并备份", code == 200 and body.get("changed") and ".lua.bak-" in backup
+          and os.path.isfile(backup) and open(backup, "rb").read() == before
+          and open(lua_path, "rb").read() == expected, body.get("message"))
+    code, body = call("POST", "/api/lua-write", {"appid": "100029", "text": new_text})
+    check("内容没变时不写盘", code == 200 and body.get("changed") is False, body.get("message"))
+    code, body = call("POST", "/api/lua-open", {"appid": "999999"})
+    check("打开不存在的文件夹", body.get("ok") is False, body.get("msg"))
+
     bad = RESULTS.count(False)
     print("=" * 46)
     print("PASS %d / FAIL %d" % (len(RESULTS) - bad, bad))

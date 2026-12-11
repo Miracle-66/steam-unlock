@@ -76,6 +76,18 @@
     if (url.pathname === '/api/trainer-list') return clone(trainers);
     if (url.pathname === '/api/trainer-remove') { trainers = trainers.filter((t) => t.name !== body.name); return {ok: true, steps: ['已从演示列表移除。']}; }
     if (url.pathname === '/api/trainer-open') return {ok: true, msg: '演示模式不会打开本机目录。'};
+    if (url.pathname === '/api/lua-read') {
+      const appid = url.searchParams.get('appid') || '0';
+      const path = 'D:\\Steam\\config\\lua\\' + appid + '.lua';
+      return {appid, path, mode: 'mixed', files: [{path, mtime: Date.now() / 1000}],
+        text: 'addappid(' + appid + ')\n\naddappid(1000, 1, "0000000000000000000000000000000000000000000000000000000000000001")\n\n-- Manifests\nsetManifestid(1000, "1234567890123456780")\n'};
+    }
+    if (url.pathname === '/api/lua-write') {
+      const path = 'D:\\Steam\\config\\lua\\' + body.appid + '.lua';
+      return {ok: true, changed: true, files: [{path, backup: path + '.bak-20261210-120000'}], message: '演示：已保存 1 个文件；重启 Steam 后生效'};
+    }
+    if (url.pathname === '/api/lua-open') return {ok: true, msg: '演示模式不会打开本机目录。'};
+    if (url.pathname === '/api/steam-restart') return {ok: true, steps: ['演示模式不会重启 Steam。']};
     if (url.pathname === '/api/key' || url.pathname === '/api/steam-dir') return {ok: false, msg: '演示模式不会保存 Key 或修改 Steam 路径。'};
     if (url.pathname === '/api/client-log') return {ok: true};
     return {error: '此操作需要真实环境，离线预览暂不执行。'};

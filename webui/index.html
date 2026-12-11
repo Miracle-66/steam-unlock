@@ -27,18 +27,22 @@
     <div class="nav-label">工作台</div>
     <nav class="seg" id="nav" role="tablist" aria-label="页面">
       <span class="seg-ind"></span>
-      <button class="seg-btn is-active" id="tab-home" data-page="home" role="tab" aria-controls="page-home" aria-selected="true"><span data-ico="plus"></span>添加游戏<span class="nav-shortcut">1</span></button>
-      <button class="seg-btn" id="tab-lib" data-page="lib" role="tab" aria-controls="page-lib" aria-selected="false" tabindex="-1"><span data-ico="grid"></span>游戏库<span class="nav-count" id="navLibraryCount">0</span></button>
-      <button class="seg-btn" id="tab-dl" data-page="dl" role="tab" aria-controls="page-dl" aria-selected="false" tabindex="-1"><span data-ico="package"></span>工具<span class="nav-shortcut">3</span></button>
-      <button class="seg-btn" id="tab-settings" data-page="settings" role="tab" aria-controls="page-settings" aria-selected="false" tabindex="-1"><span data-ico="settings"></span>设置<span class="nav-shortcut">4</span></button>
+      <button class="seg-btn is-active" id="tab-home" data-page="home" data-tip="添加游戏" aria-label="添加游戏" role="tab" aria-controls="page-home" aria-selected="true"><span data-ico="plus"></span><span class="nav-text">添加游戏</span><span class="nav-shortcut">1</span></button>
+      <button class="seg-btn" id="tab-lib" data-page="lib" data-tip="游戏库" aria-label="游戏库" role="tab" aria-controls="page-lib" aria-selected="false" tabindex="-1"><span data-ico="grid"></span><span class="nav-text">游戏库</span><span class="nav-count" id="navLibraryCount">0</span></button>
+      <button class="seg-btn" id="tab-dl" data-page="dl" data-tip="工具" aria-label="工具" role="tab" aria-controls="page-dl" aria-selected="false" tabindex="-1"><span data-ico="package"></span><span class="nav-text">工具</span><span class="nav-shortcut">3</span></button>
+      <button class="seg-btn" id="tab-settings" data-page="settings" data-tip="设置" aria-label="设置" role="tab" aria-controls="page-settings" aria-selected="false" tabindex="-1"><span data-ico="settings"></span><span class="nav-text">设置</span><span class="nav-shortcut">4</span></button>
     </nav>
-    <div class="sidebar-bottom"><div class="sidebar-note"><span data-ico="shield" data-size="19"></span><b>你的游戏，你的工作台</b><p>管理本地配置，准备好每一次开始。</p></div><button class="sidebar-help" id="btnHelp"><span data-ico="info" data-size="17"></span>使用指南<span data-ico="external" data-size="13"></span></button><span class="sidebar-version">STEAM UNLOCK <span>DESKTOP</span></span></div>
+    <div class="sidebar-bottom">
+      <button class="icon-btn nav-toggle" id="btnNavToggle" aria-label="收起侧边栏" aria-expanded="true"><span data-ico="chevronLeft"></span></button>
+      <span class="sidebar-version">STEAM UNLOCK <span>DESKTOP</span></span>
+    </div>
   </aside>
   <header class="topbar">
     <div class="breadcrumb">工作台<span>/</span><b id="pageTitle">添加游戏</b></div>
     <button class="quick-search" id="btnQuickSearch"><span data-ico="search" data-size="16"></span><span>搜索游戏</span><kbd>Ctrl K</kbd></button>
     <div class="topbar-right">
       <span class="svc"><i class="dot ok" id="svcDot"></i><span id="svcText">服务运行中</span></span>
+      <button class="icon-btn" id="btnHelp" title="使用指南" aria-label="使用指南"><span data-ico="info"></span></button>
       <button class="icon-btn" id="btnTheme" title="切换深浅主题" aria-label="切换深浅主题"><span data-ico="moon"></span></button>
       <button class="icon-btn" id="btnRefresh" title="刷新状态" aria-label="刷新状态"></button>
     </div>
@@ -187,18 +191,13 @@
 
       <div class="page-intro intro-actions"><div><div class="eyebrow">YOUR COLLECTION</div><h1>每一款，都是你的选择。</h1><p>查看游戏状态，继续准备下一次冒险。</p></div><button class="btn btn-primary" id="btnLibraryAdd"><span data-ico="plus"></span>添加游戏</button></div>
 
-      <div class="stats" id="stats">
-        <div class="stat"><div class="stat-num" id="stAll">0</div><div class="stat-label">已入库</div></div>
-        <div class="stat"><div class="stat-num ok" id="stInstalled">0</div><div class="stat-label">Steam 已安装</div></div>
-        <div class="stat"><div class="stat-num warn" id="stTodo">0</div><div class="stat-label">需要关注</div></div>
-      </div>
-
       <section class="card card-flush">
         <div class="lib-head">
           <span class="card-ico" data-ico="grid"></span>
           <h2 class="card-title">游戏库</h2>
           <span class="dim" id="libSummary">—</span>
           <span class="grow"></span>
+          <button class="btn btn-ghost btn-sm" id="btnReadFile"><span data-ico="folder" data-size="15"></span>读取文件</button>
           <nav class="seg seg-sm view-switch" id="segView" aria-label="游戏库视图"><span class="seg-ind"></span><button class="seg-btn is-active" data-view="grid" aria-label="卡片视图" title="卡片视图"><span data-ico="grid" data-size="16"></span></button><button class="seg-btn" data-view="list" aria-label="列表视图" title="列表视图"><span data-ico="list" data-size="16"></span></button></nav>
           <button class="icon-btn" id="btnReload" title="重新读取已入库列表" aria-label="重新读取"></button>
         </div>
@@ -322,7 +321,7 @@
         <div class="card-head"><span class="card-ico" data-ico="folder"></span><h2 class="card-title">导入 / 修复配置</h2><span class="badge" id="packageTarget" hidden></span><button class="btn btn-quiet btn-sm" id="btnClearTarget" hidden>取消指定游戏</button></div>
         <div class="card-body">
           <p class="package-intro">社区下载的 Lua 或 ZIP 可以直接使用。自动识别游戏和清单，替换前先核对，不必整理文件夹。</p>
-          <div class="package-drop" id="packageDrop"><span data-ico="package" data-size="32"></span><b>把 Lua 或 ZIP 拖到这里</b><span>也可以拖到游戏库的卡片上 · 最大 8 MB</span><button class="btn btn-ghost btn-sm" id="btnChoosePackage">选择文件</button><input type="file" id="packageFile" accept=".lua,.zip" hidden></div>
+          <div class="field-row package-pick"><button class="btn btn-ghost btn-sm" id="btnChoosePackage"><span data-ico="folder" data-size="15"></span>选择文件</button><span class="hint">Lua 或 ZIP，最大 8 MB；也可以把文件直接拖到游戏库的卡片上。</span><input type="file" id="packageFile" accept=".lua,.zip" hidden></div>
           <div class="community-source"><div><b>查询社区候选库</b><p class="hint">查询多个仓库，区分 Lua 与清单，选择后再预检。无需 ManifestHub API Key。</p></div><div class="field-row"><input class="input input-sm" id="communityAppid" aria-label="社区获取的游戏 App ID" placeholder="游戏 App ID"><button class="btn btn-ghost btn-sm" id="btnCommunityPackage">查询候选</button></div></div>
           <div id="communityCandidates" class="community-candidates" aria-live="polite" hidden></div>
           <details class="source-settings"><summary>候选库设置</summary><p class="hint" id="communitySourceList">正在读取内置来源…</p><label for="communityRepos">附加 GitHub 仓库，每行一个 owner/repo，最多 5 个</label><textarea class="input batch-input" id="communityRepos" rows="2" placeholder="owner/repository"></textarea><button class="btn btn-ghost btn-sm" id="btnSaveCommunityRepos">保存附加来源</button></details>
@@ -355,6 +354,31 @@
 </div>
 
 <div class="drawer-backdrop" id="drawer" hidden><section class="drawer" role="dialog" aria-modal="true" aria-labelledby="detailTitle"><div class="drawer-head"><span>游戏详情</span><button class="icon-btn" id="btnCloseDrawer" aria-label="关闭游戏详情"><span data-ico="x"></span></button></div><div class="drawer-body" id="detailBody"></div><div class="drawer-actions" id="detailActions"></div></section></div>
+
+<div class="ctx-menu" id="ctxMenu" role="menu" hidden></div>
+
+<div class="lua-backdrop" id="luaEditor" hidden>
+  <section class="lua-editor" role="dialog" aria-modal="true" aria-labelledby="luaTitle">
+    <div class="lua-head">
+      <div><h3 id="luaTitle">编辑 Lua</h3><p class="lua-path" id="luaPath"></p></div>
+      <button class="icon-btn" id="btnCloseLua" aria-label="关闭 Lua 编辑器"><span data-ico="x"></span></button>
+    </div>
+    <div class="lua-toolbar">
+      <button class="btn btn-quiet btn-sm" id="btnLuaMode"><span data-ico="refresh" data-size="14"></span>切换版本模式</button>
+      <span class="hint" id="luaModeHint"></span>
+    </div>
+    <div class="lua-body">
+      <div class="lua-gutter" id="luaGutter" aria-hidden="true"></div>
+      <textarea id="luaText" spellcheck="false" wrap="off" aria-label="Lua 配置内容"></textarea>
+    </div>
+    <div class="lua-actions">
+      <span class="hint" id="luaHint"></span>
+      <button class="btn btn-ghost" id="btnLuaCancel">取消</button>
+      <button class="btn btn-primary" id="btnLuaSave">保存</button>
+    </div>
+  </section>
+</div>
+
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 
 <script src="/webui/icons.js"></script>

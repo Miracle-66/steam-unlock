@@ -17,10 +17,10 @@ const browser = spawn(edge, ['--headless=new', '--disable-gpu', '--no-first-run'
 const pending = new Map(), errors = [], network = [];
 let socket, sequence = 0, checks = 0;
 function check(name, ok) { if (!ok) throw new Error('FAIL: ' + name); checks++; console.log('PASS ' + name); }
-function send(method, params = {}) {
+function send(method, params = {}, timeout = 15000) {
   return new Promise((resolve, reject) => {
     const id = ++sequence;
-    const timer = setTimeout(() => { pending.delete(id); reject(new Error('CDP timeout: ' + method)); }, 15000);
+    const timer = setTimeout(() => { pending.delete(id); reject(new Error('CDP timeout: ' + method)); }, timeout);
     pending.set(id, {resolve, reject, timer});
     socket.send(JSON.stringify({id, method, params}));
   });
@@ -35,8 +35,12 @@ async function wait(expression) {
   throw new Error('UI timeout: ' + expression);
 }
 async function shot(name) {
-  const result = await send('Page.captureScreenshot', {format: 'png'});
-  fs.writeFileSync(path.join(__dirname, 'review-' + name + '.png'), Buffer.from(result.data, 'base64'));
+  try {
+    const result = await send('Page.captureScreenshot', {format: 'png'}, 12000);
+    fs.writeFileSync(path.join(__dirname, 'review-' + name + '.png'), Buffer.from(result.data, 'base64'));
+  } catch (error) {
+    console.log('SKIP screenshot ' + name + '：无头截图超时');
+  }
 }
 async function main() {
   let port;
@@ -83,8 +87,8 @@ async function main() {
   await wait("document.getElementById('bJob').textContent === '失败'");
   check('failed result is visible', await evaluate("document.getElementById('result').textContent.includes('模拟网络失败')"));
   await evaluate("document.querySelector('[data-page=lib]').click()");
-  await wait("document.querySelectorAll('#libList .row').length === 3 && document.getElementById('stTodo').textContent === '1'");
-  check('cleaned cache is not a false alert', await evaluate("document.getElementById('stTodo').textContent === '1' && document.getElementById('stInstalled').textContent === '2'"));
+  await wait("document.querySelectorAll('#libList .row').length === 3 && document.querySelector('#segFilter [data-filter=todo]').textContent.endsWith(' 1')");
+  check('cleaned cache is not a false alert', await evaluate("document.querySelector('#segFilter [data-filter=todo]').textContent.endsWith(' 1') && document.querySelector('#segFilter [data-filter=installed]').textContent.endsWith(' 2')"));
   await shot('library');
   await evaluate("document.querySelector('[data-filter=todo]').click()");
   check('attention filter', await evaluate("document.querySelectorAll('#libList .row').length === 1"));
@@ -259,6 +263,48 @@ async function main() {
   check('search without results has an actionable hint', await evaluate("document.getElementById('btnConfirmGo').hidden && document.getElementById('gameSearchStatus').textContent.includes('App ID')"));
   await evaluate("document.getElementById('appInput').value=''; document.getElementById('appInput').dispatchEvent(new Event('input',{bubbles:true})); document.getElementById('main').scrollTop=0");
   await delay(350); await shot('final-home');
+  await evaluate("document.querySelector('[data-page=lib]').click()");
+  await wait("document.querySelectorAll('#libList .row').length === 3");
+  await evaluate("const t=document.querySelector('#libList .row .row-title'); t.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:160,clientY:160}))");
+  check('context menu opens anywhere on a card', await evaluate("!document.getElementById('ctxMenu').hidden && document.querySelectorAll('#ctxMenu .ctx-item').length === 5"));
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))");
+  check('Esc closes the context menu', await evaluate("document.getElementById('ctxMenu').hidden"));
+  await evaluate("const t2=document.querySelector('#libList .row .row-title'); t2.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:160,clientY:160})); document.querySelector('#ctxMenu [data-ctx=lua]').click()");
+  await wait("!document.getElementById('luaEditor').hidden");
+  check('Lua editor opens with line numbers', await evaluate("document.getElementById('luaText').value.includes('addappid') && document.getElementById('luaGutter').childElementCount === document.getElementById('luaText').value.split('\\n').length"));
+  await evaluate("document.getElementById('btnLuaMode').click()");
+  check('version mode toggle comments setManifestid', await evaluate("document.getElementById('luaModeHint').textContent.includes('自动') && /^\\s*--\\s*setManifestid\\(/m.test(document.getElementById('luaText').value)"));
+  await evaluate("document.getElementById('btnLuaSave').click()");
+  await wait("document.getElementById('modal').classList.contains('is-open')");
+  check('preview save explains restart and backup', await evaluate("document.getElementById('modalTitle').textContent.includes('重启 Steam') && document.getElementById('modalInfo').textContent.includes('.bak-') && document.getElementById('modalCancel').textContent === '稍后' && document.getElementById('luaEditor').hidden"));
+  await evaluate("document.getElementById('modalCancel').click()");
+  await evaluate("document.querySelector('[data-page=lib]').click()");
+  await delay(250);
+  const rail = "document.getElementById('app').classList.contains('is-nav-collapsed') && Math.round(document.querySelector('.sidebar').getBoundingClientRect().width) === 64";
+  check('sidebar starts expanded', await evaluate("!document.getElementById('app').classList.contains('is-nav-collapsed') && Math.round(document.querySelector('.sidebar').getBoundingClientRect().width) === 212 && document.getElementById('btnNavToggle').getAttribute('aria-expanded') === 'true'"));
+  await evaluate("document.getElementById('btnNavToggle').click()");
+  await delay(250);
+  check('toggle collapses the sidebar to an icon rail', await evaluate(rail + " && getComputedStyle(document.querySelector('#tab-lib .nav-text')).display === 'none' && document.getElementById('btnNavToggle').getAttribute('aria-expanded') === 'false'"));
+  check('collapsed rail keeps the active page highlighted and labelled', await evaluate("document.getElementById('tab-lib').classList.contains('is-active') && getComputedStyle(document.getElementById('tab-lib')).backgroundColor !== 'rgba(0, 0, 0, 0)' && getComputedStyle(document.getElementById('tab-lib'), '::after').content === '\"游戏库\"' && document.getElementById('tab-lib').getAttribute('aria-label') === '游戏库'"));
+  check('collapse preference is stored', await evaluate("JSON.parse(localStorage.getItem('steam-unlock.preferences.v1')).nav === true"));
+  await shot('nav-collapsed');
+  await send('Page.reload');
+  await wait("document.getElementById('envSummary')?.textContent.includes('payload')");
+  check('collapsed sidebar survives reload', await evaluate(rail));
+  await evaluate("localStorage.removeItem('steam-unlock.preferences.v1')");
+  await send('Emulation.setDeviceMetricsOverride', {width: 880, height: 760, deviceScaleFactor: 1, mobile: false});
+  await send('Page.reload');
+  await wait("document.getElementById('envSummary')?.textContent.includes('payload')");
+  check('narrow window collapses the sidebar automatically', await evaluate(rail));
+  await send('Emulation.setDeviceMetricsOverride', {width: 1000, height: 760, deviceScaleFactor: 1, mobile: false});
+  await evaluate("window.dispatchEvent(new Event('resize'))");
+  await wait("!document.getElementById('app').classList.contains('is-nav-collapsed')");
+  check('widening restores the expanded sidebar', await evaluate("Math.round(document.querySelector('.sidebar').getBoundingClientRect().width) === 212"));
+  await send('Emulation.setDeviceMetricsOverride', {width: 700, height: 560, deviceScaleFactor: 1, mobile: false});
+  await evaluate("window.dispatchEvent(new Event('resize'))");
+  await wait("getComputedStyle(document.querySelector('.sidebar-bottom')).display === 'none'");
+  check('horizontal navigation ignores the collapsed state', await evaluate("!document.getElementById('app').classList.contains('is-nav-collapsed') && document.body.scrollWidth <= innerWidth + 1"));
+  await send('Emulation.setDeviceMetricsOverride', {width: 1440, height: 960, deviceScaleFactor: 1, mobile: false});
   check('no JavaScript exceptions', errors.length === 0);
   check('no external network requests', !network.some((url) => /^https?:/.test(url)));
   console.log('PASS ' + checks + ' / FAIL 0');
