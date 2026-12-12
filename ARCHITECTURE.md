@@ -165,6 +165,7 @@ agent.main()
 | `/api/trainer-open` | `{name}` | `{ok, msg}`；同上路径限制，用 `os.startfile` 打开目录 |
 | `/api/lua-write` | `{appid, text}` | `{ok, changed, files: [{path, backup}], message}`。内容为空、括号/字符串/多行注释没闭合、缺主 `addappid(<appid>)`、超过 1 MB → 400；准备任务在跑 → 409。每个副本先写 `<path>.bak-%Y%m%d-%H%M%S` 再原子覆盖，保留原换行与 BOM；内容没变不写盘（`changed: false`） |
 | `/api/dlc-apply` | `{appid, dlc: [id], mode?: "add"\|"remove"}` | `{ok, changed, appid, mode, added[], removed[], files[], message}`；lua 不存在时按需创建。只增删 `addappid(<dlc>)` 行，**不查 depot、不下载清单、不联网**；`remove` 是把行注释掉而不是删除。非法 appid、空列表、超 200 个 → 400；准备任务在跑 → 409 |
+| `/api/installed` | 无 | Steam **已安装**的游戏：`{steam_dir, items: [{appid, name, size, updated, has_lua, installed}], total, message}`。读 `steamapps/appmanifest_*.acf`，**与「已入库」（只看 lua）完全独立**；`steamapps` 读不到 → 502。用于「已购买但没入库」的游戏补 DLC 授权 |
 | `/api/lua-open` | `{appid}` | `{ok, msg}`；`os.startfile` 打开 lua 所在目录，没有 lua → `ok: false`。准备任务在跑 → 409 |
 | `/api/steam-restart` | `{}` | `{ok, steps[]}`；结束 Steam 再启动 `steam.exe`。不受 `configuration_busy()` 限制 |
 

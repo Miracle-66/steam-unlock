@@ -1697,6 +1697,52 @@ def _workshop_details(ids):
     return out
 
 
+def installed_rows():
+    """Steam 已安装的游戏（读 steamapps/appmanifest_*.acf）。
+
+    与「已入库」（list_added，只看 lua）完全分开：这里回答的是「Steam 里装了什么」，
+    用来给已购买但没入库的游戏补 DLC 授权——那条路径不需要 depot，也不需要先入库。
+    """
+    base = os.path.join(engine.STEAM_DIR, "steamapps")
+    try:
+        files = os.listdir(base)
+    except OSError as error:
+        raise RuntimeError("读不到 Steam 的 steamapps 目录：%s" % error)
+    rows = []
+    for name in files:
+        m = re.fullmatch(r"appmanifest_(\d+)\.acf", name)
+        if not m:
+            continue
+        appid = m.group(1)
+        try:
+            text = open(os.path.join(base, name), "rb").read().decode("utf-8", "replace")
+            parsed = _vdf_parse(text)
+        except (OSError, UnicodeError):
+            continue
+        node = parsed.get("AppState") if isinstance(parsed, dict) else None
+        if not isinstance(node, dict):
+            continue
+        try:
+            size = int(node.get("SizeOnDisk") or 0)
+        except (TypeError, ValueError):
+            size = 0
+        try:
+            updated = int(node.get("LastUpdated") or 0)
+        except (TypeError, ValueError):
+            updated = 0
+        try:
+            lua = bool(lua_files(appid))
+        except ValueError:
+            lua = False
+        rows.append({"appid": appid, "name": str(node.get("name") or "").strip(),
+                     "size": size, "updated": updated, "has_lua": lua,
+                     "installed": True})
+    rows.sort(key=lambda r: -(r.get("updated") or 0))
+    return {"steam_dir": engine.STEAM_DIR, "items": rows, "total": len(rows),
+            "message": "来自 Steam 的已安装列表，与「已入库」无关；"
+                       "这里加的 DLC 会写进 config/lua，重启 Steam 后生效。"}
+
+
 def workshop_rows(appid):
     """本机 Steam 记录的创意工坊订阅：安装状态与路径由后端核实，不使用演示路径。"""
     appid = str(appid or "").strip()
@@ -2000,6 +2046,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": str(error)}, 400)
             except Exception as error:
                 return self._json({"error": str(error)}, 502)
+        if p == "/api/installed":
+            try:
+                return self._json(installed_rows())
+            except RuntimeError as error:
+                return self._json({"error": str(error)}, 502)
+            except OSError as error:
+                return self._json({"error": str(error)}, 500)
         if p == "/api/workshop":
             try:
                 return self._json(workshop_rows((q.get("appid") or [""])[0]))

@@ -242,6 +242,21 @@ def main():
     code, body = call("GET", "/api/workshop-watch")
     check("工坊状态", code == 200 and "enabled" in body and "events" in body, code)
 
+    apps_dir = os.path.join(FAKE_STEAM, "steamapps")
+    os.makedirs(apps_dir, exist_ok=True)
+    for aid, nm in (("100001", "Alpha"), ("100002", "Beta")):
+        acf = os.path.join(apps_dir, "appmanifest_%s.acf" % aid)
+        with open(acf, "w", encoding="utf-8") as fixture:
+            fixture.write('"AppState"\n{\n\t"appid"\t\t"%s"\n\t"name"\t\t"%s"\n'
+                          '\t"SizeOnDisk"\t\t"1048576"\n\t"LastUpdated"\t\t"1765000000"\n}\n'
+                          % (aid, nm))
+    code, body = call("GET", "/api/installed")
+    items = body.get("items") or []
+    check("已安装列表可读", code == 200 and len(items) >= 2, body.get("total"))
+    check("已安装项带 lua 状态",
+          bool(items) and all("has_lua" in x and x.get("appid") for x in items),
+          sum(1 for x in items if x.get("has_lua")))
+
     # 下载走 job 队列：用假 fetch，避免真的联网下载第三方文件
     real_fetch = agent.trainer_manager.fetch
 
