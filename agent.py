@@ -1576,6 +1576,7 @@ def dlc_rows(appid):
                 parsed = library_packages.parsing_text(f.read())
     except Exception:
         parsed = ""
+    lua_lines = parsed.split("\n")
     items, dirty = [], False
     for did in shown:
         info = details.get(did) or {}
@@ -1589,11 +1590,11 @@ def dlc_rows(appid):
             dirty = True
         if entry:
             cache[did] = entry
+        found, commented = _find_appid_line(lua_lines, did)
         items.append({
             "appid": did, "name": name or "App ID " + did,
             "cover": cover_url(did) if cover else "",
-            "configured": bool(parsed) and re.search(
-                r"addappid\(\s*%s\s*[,)]" % did, parsed) is not None})
+            "configured": found is not None and not commented})
     if dirty:
         try:
             st["dlc"] = cache

@@ -1,5 +1,14 @@
 # Steam Unlock 更新记录
 
+## 2026-12-12 · 已安装游戏 · 管理 DLC 与 `configured` 修正
+
+- **工具页新增「已安装游戏 · 管理 DLC」**。列表读 `GET /api/installed`（来自 `steamapps/appmanifest_*.acf`），包含从没入库过的游戏；点整行打开 DLC 面板，勾选或取消立即提交 `POST /api/dlc-apply`，成功后重拉 `GET /api/dlc`，不只改本地状态。这条路径只把 `addappid` 写进 `Steam/config/lua/<appid>.lua`，不调 `/api/unlock`、不枚举 depot、不下载任何内容；`list_added()` 未改动，「已入库」仍然只看 lua，两边数据互不影响。
+- **修正 `/api/dlc` 的 `configured`**。原来对整段文本做正则，被注释掉的 `--addappid(...)` 也算已授权，取消勾选后复选框会跳回勾选、「已授权 x / y」不准。现在改用和写入同一套逐行匹配（`_find_appid_line`），注释行不再算已授权。
+- **报错与边界**：`409` 提示「入库任务正在运行，完成后再改」；`502` 且错误含 `steamapps` 提示「读不到 Steam 目录」并给设置入口；`400` 及其它错误显示后端原文；`changed:false` 提示「未变化」而不是报错；提交中只禁用该行。面板底部「重启 Steam」会结束并重新启动 Steam 进程，界面上已写明。
+- 已按正式源码重新打包 `dist\SteamUnlock.exe`。
+
+验证范围：单元测试 35 项、HTTP 契约冒烟 75 项（0 FAIL）、构建前置检查；`configured` 往返 6 项（勾选为真、取消为假、取消写成注释而不是删除、重新勾选为真、主游戏行保留）；前端在无头 Edge + 本地夹具上实跑 38 项（列表与 `/api/installed` 一致、点行开面板、勾选后重拉、行级禁用、错误文案表、无 `/api/unlock`、已入库列表不变、无 JS 异常）；正式 EXE 以服务模式确认页面与 `/api/installed` 已是新版。未在真实 Steam 上验证「重启后 DLC 实际生效」，1468810 的验收只在夹具 App ID 上跑过。
+
 ## 2026-12-11 · 修改器本地索引、侧栏只在悬停时展开、获取 Key 链接
 
 - **修改器搜索改为查本地索引，不再逐次联网**。首次搜索抓一次 flingtrainer.com 的 `post-sitemap.xml`（772 个修改器页），落盘到状态目录的 `trainer-index.json`；之后查询只读本地文件，命中即返回。索引超过 24 小时重建，没命中且索引超过 6 小时会重建一次再找；连索引都拿不到时才退回站内搜索页。匹配按词做子串比对，并支持缩写（`gta` → Grand Theft Auto）。这就是参考项目搜索稳定的原因：它查的也是本地数据库。

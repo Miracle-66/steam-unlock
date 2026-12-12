@@ -217,6 +217,17 @@ function liveAction(name,b){
       catch(err){event('error','修改器',err.message);}finally{if(model.dialog===d)await loadTrainerList(d);}})();
     return true;
   }
+  if(name==='installed-refresh'){loadInstalled({force:true});return true;}
+  if(name==='installed-open'){const id=String(b?.dataset?.appid||'');if(/^[1-9]\d{0,9}$/.test(id))openInstalledDlc(id);return true;}
+  if(name==='installed-dlc-reload'){const d=model.dialog;if(d?.kind==='installed-dlc'&&!d.loading&&!Object.keys(d.pending).length)loadInstalledDlc(d);return true;}
+  if(name==='installed-restart'){
+    const d=model.dialog;if(d?.kind!=='installed-dlc'||d.restarting)return true;
+    d.restarting=true;d.note='';d.noteTone='';paintInstalledDlc();
+    (async()=>{try{const r=await installedApi('steam-restart',{});for(const line of r.steps||[])event('info',d.name,String(line));d.note='已重启 Steam。';d.noteTone='ok';event('ok',d.name,'已重启 Steam。');}
+      catch(err){d.note=installedErrorText(err);d.noteTone='warn';event('error',d.name,'重启 Steam 失败：'+d.note);}
+      finally{d.restarting=false;if(model.dialog===d)paintInstalledDlc();}})();
+    return true;
+  }
   return false;
 }
 function saveLiveLua(id,text,onSuccess){
@@ -320,6 +331,7 @@ async function loadCleanupPlan(keepError){
 }
 const _uModalContent=uModalContent;
 uModalContent=function(d){
+  if(d.kind==='installed-dlc'){paintInstalledDlc();return true;}
   if(d.kind==='snapshot-live'){paintLiveSnapshot();return true;}
   if(d.kind==='community-live'){paintLiveCommunity();return true;}
   if(d.kind==='cleanup-live'){paintLiveCleanup();return true;}
@@ -395,6 +407,7 @@ function bindLiveForms(){
     liveStep(key?'验证 Key':'保存目录','Steam 环境',async()=>{await liveApi(key?'key':'steam-dir',key?{apikey:value}:{steam_dir:value});await Promise.all([liveHealth(),key?Promise.resolve():liveLibrary()]);if(model.dialog===dialog)$('dialog').close();event('ok','Steam 环境',key?'Key 已验证并保存。':'Steam 目录已保存。');});
   });
   $('dialogBody').addEventListener('change',e=>{if(e.target.id!=='uLiveKeepLua'||model.dialog?.kind!=='cleanup-live'||model.dialog.running)return;model.dialog.keepLua=e.target.checked;loadCleanupPlan();});
+  $('dialogBody').addEventListener('change',e=>{const id=e.target?.dataset?.installedDlc;if(!id)return;const d=model.dialog;if(d?.kind==='installed-dlc')toggleInstalledDlc(d,id,e.target.checked===true);});
   $('uManagerBody').addEventListener('click',async e=>{
     const target=e.target.closest('[data-live]');if(!target||!manager||target.dataset.live!=='open-folder')return;
     try{const r=await liveApi('workshop-open',{appid:manager.id,id:target.dataset.id});event('ok','创意工坊','已在资源管理器中打开：'+r.msg);}
@@ -534,3 +547,127 @@ function startTrainerGet(d,url,pick,name){
     await loadTrainerList(d);
   });
 }
+// ---- 已安装游戏 · 管理 DLC：单独入口，绕开入库；只写 addappid，不调用 /api/unlock，不下载任何内容
+const installed={loading:false,loaded:false,rows:null,error:'',detail:'',needsSetup:false,steamDir:'',message:''};
+const installedLimits='<p class="u-client-note">只对本体已拥有的游戏有意义：DLC 内容在本体 depot 里，所以不需要下载。若某个 DLC 有独立 depot（例如 Soundtrack 1536810 的 1536811），授权能开，但内容可能不完整——这里只登记授权，不代表已下载。没有 lua 的游戏第一次勾选会新建文件，文件名固定 <span class="mono">&lt;appid&gt;.lua</span>，路径 <span class="mono">Steam/config/lua</span>。</p>';
+async function installedApi(path,body){
+  const response=await fetch('/api/'+path,body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let data=null;try{data=await response.json();}catch{}
+  if(!response.ok||data?.ok===false){
+    const steps=Array.isArray(data?.steps)&&data.steps.length?data.steps.join('；'):'';
+    const error=new Error(String(data?.error||steps||`请求失败（${response.status}）`));error.status=response.status;throw error;
+  }
+  return data;
+}
+const installedNeedsSetup=err=>Number(err?.status)===502&&String(err?.message||'').includes('steamapps');
+function installedErrorText(err){
+  const status=Number(err?.status)||0,text=String(err?.message||'').trim();
+  if(status===409)return '入库任务正在运行，完成后再改';
+  if(installedNeedsSetup(err))return '读不到 Steam 目录';
+  return text||'请求失败';
+}
+const installedSize=bytes=>{const n=Number(bytes)||0;if(n<=0)return '体积未知';const gb=n/1073741824;return (gb>=1?gb.toFixed(1):gb.toFixed(2))+' GB';};
+const installedRow=x=>`<button type="button" class="u-installed-row" data-action="installed-open" data-appid="${esc(x.appid)}" aria-label="管理 ${esc(x.name)} 的 DLC">${liveThumb(x.cover)}<span class="u-entry-name"><b>${esc(x.name)}</b><small class="mono">App ID ${esc(x.appid)}</small></span><span class="u-installed-meta"><span class="u-installed-size">${esc(installedSize(x.size))}</span><span class="u-badge${x.hasLua?' on':''}">${x.hasLua?'已写 lua':'未写 lua'}</span></span></button>`;
+function paintInstalled(){
+  const node=$('uInstalledBody'),refresh=$('uInstalledRefresh');
+  if(!node)return;
+  if(refresh){refresh.disabled=installed.loading;refresh.setAttribute('aria-busy',String(installed.loading));}
+  if(installed.loading){node.innerHTML=`<div class="u-env-note u-busy">${ico('loader')} 正在读取 Steam 已安装列表…</div>`;return;}
+  if(installed.error){
+    const detail=installed.detail&&installed.detail!==installed.error?`<span class="u-installed-detail">${esc(installed.detail)}</span>`:'';
+    node.innerHTML=`<div class="u-env-note u-note-warn" role="status">${ico('warning')} <span><strong>${esc(installed.error)}</strong>${detail}</span>${installed.needsSetup?btn('打开设置','setup',{icon:'settings'}):''}</div><div class="dialog-actions">${btn('重试','installed-refresh',{icon:'refresh'})}</div>`;
+    return;
+  }
+  const rows=installed.rows||[];
+  if(!rows.length){
+    node.innerHTML=`<div class="u-manager-empty"><strong>Steam 里没有已安装的游戏</strong><span>多半是 Steam 路径没配对。</span><div>${btn('打开设置','setup',{icon:'settings'})}</div></div>`;
+    return;
+  }
+  node.innerHTML=`<div class="u-installed-list">${rows.map(installedRow).join('')}</div>`
+    +`<p class="u-client-note">共 ${rows.length} 款 · ${rows.filter(x=>x.hasLua).length} 款已写 lua · 点整行打开 DLC 面板。${esc(installed.message)}</p>`
+    +installedLimits;
+}
+async function loadInstalled({force=false,quiet=false}={}){
+  if(installed.loading||(installed.loaded&&!force))return;
+  if(!quiet){installed.loading=true;paintInstalled();}
+  try{
+    const r=await installedApi('installed');
+    installed.rows=(Array.isArray(r.items)?r.items:[]).map(x=>{
+      const appid=String(x.appid??'');
+      return {appid,name:String(x.name??'').trim()||('App ID '+appid),size:Number(x.size)||0,updated:Number(x.updated)||0,hasLua:x.has_lua===true,cover:localCover(typeof x.cover==='string'?x.cover:'',appid)};
+    }).filter(x=>/^[1-9]\d{0,9}$/.test(x.appid));
+    installed.steamDir=String(r.steam_dir||'');installed.message=String(r.message||'');
+    installed.error='';installed.detail='';installed.needsSetup=false;installed.loaded=true;
+  }catch(err){
+    installed.rows=null;installed.loaded=false;installed.error=installedErrorText(err);installed.detail=String(err?.message||'');installed.needsSetup=installedNeedsSetup(err);
+  }
+  installed.loading=false;paintInstalled();
+}
+function openInstalledDlc(appid){
+  const row=(installed.rows||[]).find(x=>x.appid===appid);
+  open('installed-dlc',{appid,name:row?.name||('App ID '+appid),loading:true,items:null,total:0,truncated:false,message:'',error:'',detail:'',status:0,pending:{},note:'',noteTone:'',restarting:false});
+  loadInstalledDlc(model.dialog);
+}
+async function fetchInstalledDlc(d){
+  const r=await installedApi('dlc?appid='+encodeURIComponent(d.appid));
+  if(model.dialog!==d)return;
+  d.items=(Array.isArray(r.items)?r.items:[]).map(x=>{
+    const appid=String(x.appid??'');
+    return {appid,name:String(x.name??'').trim()||('App ID '+appid),cover:localCover(typeof x.cover==='string'?x.cover:'',appid),configured:x.configured===true};
+  });
+  d.total=Number(r.total)||d.items.length;d.truncated=r.truncated===true;d.message=String(r.message||'');
+  d.error='';d.detail='';d.status=0;
+}
+async function loadInstalledDlc(d){
+  if(d?.kind!=='installed-dlc')return;
+  d.loading=true;d.error='';d.detail='';d.status=0;paintInstalledDlc();
+  try{await fetchInstalledDlc(d);}
+  catch(err){if(model.dialog!==d)return;d.items=null;d.error=installedErrorText(err);d.detail=String(err?.message||'');d.status=Number(err?.status)||0;}
+  d.loading=false;
+  if(model.dialog===d)paintInstalledDlc();
+}
+const installedDlcRow=x=>{
+  const d=model.dialog,pending=d.pending[x.appid],checked=pending?pending.want:x.configured;
+  return `<div class="u-manager-row">${liveThumb(x.cover)}<span class="u-entry-name"><b>${esc(x.name)}</b><small>App ID ${esc(x.appid)} · ${pending?'正在提交…':x.configured?'已授权':'未授权'}</small></span><span class="u-live-actions">${pending?`<span class="u-busy" aria-hidden="true">${ico('loader')}</span>`:''}<label class="u-dlc-check"><input type="checkbox" data-installed-dlc="${esc(x.appid)}" ${checked?'checked':''} ${pending?'disabled':''} aria-label="授权 ${esc(x.name)}"> 授权</label></span></div>`;
+};
+function paintInstalledDlc(){
+  const d=model.dialog;if(d?.kind!=='installed-dlc')return;
+  const body=$('dialogBody'),active=document.activeElement;
+  const focusId=active&&body.contains(active)?active.dataset?.installedDlc||null:null,scroll=body.scrollTop;
+  $('dialogTitle').textContent='管理 DLC · '+d.name;
+  const head=`<p class="u-client-note">${esc(d.name)} · App ID ${esc(d.appid)} · 只把 <span class="mono">addappid</span> 写进 <span class="mono">Steam/config/lua/${esc(d.appid)}.lua</span>，不下载任何内容，也不走入库。</p>`;
+  const footer=`<div class="dialog-actions u-installed-restart"><span class="u-client-note">重启 Steam 后生效（会结束并重新启动 Steam 进程）</span>${btn(d.restarting?'正在重启…':'重启 Steam','installed-restart',{icon:'refresh',extra:d.restarting?'disabled':''})}</div>`;
+  const note=d.note?`<div class="u-env-note${d.noteTone==='warn'?' u-note-warn':''}" role="status">${ico(d.noteTone==='warn'?'warning':d.noteTone==='ok'?'check':'info')} ${esc(d.note)}</div>`:'';
+  if(d.loading){body.innerHTML=head+`<div class="u-env-note u-busy">${ico('loader')} 正在读取 Steam 商店登记的 DLC…</div>`+footer+`<div class="dialog-actions">${btn('关闭','close-dialog')}</div>`;return;}
+  if(d.error){
+    const detail=d.detail&&d.detail!==d.error?`<span class="u-installed-detail">${esc(d.detail)}</span>`:'';
+    body.innerHTML=head+`<div class="u-env-note u-note-warn" role="status">${ico('warning')} <span><strong>${esc(d.error)}</strong>${detail}</span></div>`+footer+`<div class="dialog-actions">${btn('重新读取','installed-dlc-reload',{icon:'refresh'})}${btn('关闭','close-dialog')}</div>`;
+    return;
+  }
+  const items=d.items||[],done=items.filter(x=>x.configured).length;
+  const summary=`<div class="u-env-note" role="status">${ico('check')}<span><span class="mono">${done} / ${items.length}</span> 已授权${d.truncated?`（Steam 商店共登记 ${d.total} 项，这里只列出前 ${items.length} 项）`:''}</span></div>`;
+  const list=items.length?`<div class="u-manager-list">${items.map(installedDlcRow).join('')}</div>`:`<div class="u-manager-empty"><strong>Steam 商店没有登记这个游戏的 DLC</strong><span>${esc(d.message||'没有可授权的条目。')}</span></div>`;
+  body.innerHTML=head+summary+list+note+installedLimits+footer+`<div class="dialog-actions">${btn('重新读取','installed-dlc-reload',{icon:'refresh'})}${btn('关闭','close-dialog')}</div>`;
+  body.scrollTop=scroll;
+  if(focusId)body.querySelector(`[data-installed-dlc="${CSS.escape(focusId)}"]`)?.focus({preventScroll:true});
+}
+async function toggleInstalledDlc(d,id,want){
+  if(d?.kind!=='installed-dlc'||!id||d.pending[id])return;
+  d.pending[id]={want};d.note='';d.noteTone='';paintInstalledDlc();
+  let note='',tone='ok';
+  try{
+    const r=await installedApi('dlc-apply',{appid:d.appid,dlc:[id],mode:want?'add':'remove'});
+    note=r.changed===false?'未变化':String(r.message||(want?'已写入授权。':'已取消授权。'));
+    if(r.changed===false)tone='neutral';
+    event(r.changed===false?'info':'ok',d.name,'DLC '+id+'：'+note);
+    try{await fetchInstalledDlc(d);}catch(err){note='写入已完成，但重新读取 DLC 列表失败：'+installedErrorText(err);tone='warn';}
+  }catch(err){
+    note=installedErrorText(err);tone='warn';
+    event('error',d.name,'DLC '+id+'：'+note);
+  }
+  delete d.pending[id];
+  if(model.dialog===d){d.note=note;d.noteTone=tone;paintInstalledDlc();}
+  if(tone==='ok')loadInstalled({force:true,quiet:true});
+}
+const _uGo=uGo;
+uGo=function(page,options){_uGo(page,options);if(page==='tools')loadInstalled();};

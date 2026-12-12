@@ -317,7 +317,8 @@ def detail(page_url):
             ver = vm.group(1)
             break
     info = {"title": title, "version": ver, "downloads": items}
-    _DETAIL_CACHE[page_url] = (now, info)
+    if items:
+        _DETAIL_CACHE[page_url] = (now, info)
     return info
 
 
@@ -326,6 +327,9 @@ def _download(url, referer, dest, progress=None):
     def go(use_proxy):
         req = urllib.request.Request(url, headers={
             "User-Agent": UA,
+            # 和 _request / _peek 同理：不带 Accept 会被服务端掐断 chunked 响应，
+            # 表现为下到一半 IncompleteRead —— 之前只修了前两处，下载这条漏了。
+            "Accept": "application/octet-stream,application/x-msdownload,*/*;q=0.8",
             **({"Referer": referer} if referer else {}),
         })
         done = 0
@@ -341,11 +345,8 @@ def _download(url, referer, dest, progress=None):
                     if progress:
                         progress(done, total)
         return done
-    try:
-        return go(True)
-    except Exception:
-        # 代理不可用时兜底直连一次；dest 会被重新以 wb 打开，不会残留半个文件
-        return go(False)
+    # 站点会随机掐断连接，下载必须整段重来（每次以 wb 重开，不会残留半个文件）
+    return _retry(lambda i: go(i % 2 == 0), times=3, backoff=1.0)
 
 
 def fetch(page_url, outdir, pick=0, progress=None):
