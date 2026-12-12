@@ -1736,7 +1736,7 @@ def installed_rows():
             lua = False
         rows.append({"appid": appid, "name": str(node.get("name") or "").strip(),
                      "size": size, "updated": updated, "has_lua": lua,
-                     "installed": True})
+                     "cover": cover_url(appid), "installed": True})
     rows.sort(key=lambda r: -(r.get("updated") or 0))
     return {"steam_dir": engine.STEAM_DIR, "items": rows, "total": len(rows),
             "message": "来自 Steam 的已安装列表，与「已入库」无关；"
