@@ -120,7 +120,6 @@ def configure(cache_file):
     global CACHE_FILE
     CACHE_FILE = cache_file or ""
 
-
 def _slug_title(url):
     words = [w for w in url.rstrip("/").rsplit("/", 1)[-1].split("-") if w]
     while words and words[-1].isdigit() and len(words[-1]) > 6:
@@ -193,7 +192,8 @@ def _index(force=False):
 
 
 def _norm(text):
-    return re.sub(r"[^0-9a-z]+", " ", (text or "").lower()).strip()
+    # 保留中日韩字符：原先只留 [0-9a-z]，中文查询会被清空成空串，导致「搜不到」
+    return re.sub(r"[^0-9a-z\u4e00-\u9fff]+", " ", (text or "").lower()).strip()
 
 
 def _acronym_hit(token, words):
@@ -217,6 +217,76 @@ def _match(rows, query, limit):
             hits.append((len(words), len(hay), title, url))
     hits.sort()
     return [(t, u) for _n, _l, t, u in hits[:limit]]
+
+
+# Game Cheats Manager 已把多个来源聚合好了，库就落在用户机器上：
+#   %APPDATA%\GCM Settings\db\{fling_main,fling_archive,xiaoxing,gcm_trainers,cheat_table,...}.json
+# 只读本地文件，不联网、不需要它的客户端 key。装了 GCM 才有，没有就返回空。
+GCM_DB_DIR = os.path.join(os.environ.get("APPDATA") or "", "GCM Settings", "db")
+_GCM = None
+_GCM_LOCK = threading.Lock()
+
+
+def _gcm_index():
+    """返回 [(标题, 详情页 URL, 来源, 版本)]；读不到返回空列表。"""
+    global _GCM
+    with _GCM_LOCK:
+        try:
+            stamp = max(os.path.getmtime(os.path.join(GCM_DB_DIR, f))
+                        for f in os.listdir(GCM_DB_DIR) if f.endswith(".json"))
+        except OSError:
+            return []
+        if _GCM and _GCM[0] == stamp:
+            return _GCM[1]
+        rows = []
+        for name in sorted(os.listdir(GCM_DB_DIR)):
+            if not name.endswith(".json") or name == "translations.json":
+                continue
+            try:
+                with open(os.path.join(GCM_DB_DIR, name), encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, list):
+                continue
+            origin = name[:-5]
+            for row in data:
+                if not isinstance(row, dict):
+                    continue
+                title = str(row.get("game_name") or "").strip()
+                url = str(row.get("official_url") or "").strip()
+                if not title or not url.startswith("http"):
+                    continue
+                rows.append((title, url, str(row.get("origin") or origin),
+                             str(row.get("version") or "")))
+        _GCM = (stamp, rows)
+        return rows
+
+
+_ZH = None
+_ZH_LOCK = threading.Lock()
+
+
+def _zh_lookup():
+    """英文名 -> 中文名，来自 GCM 的 translations.json（只读本地）。"""
+    global _ZH
+    with _ZH_LOCK:
+        if _ZH is not None:
+            return _ZH
+        path = os.path.join(GCM_DB_DIR, "translations.json")
+        out = {}
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            for row in data:
+                en = str((row or {}).get("en_US") or "").strip()
+                zh = str((row or {}).get("zh_CN") or "").strip()
+                if en and zh:
+                    out[_norm(en)] = zh
+        except (OSError, ValueError):
+            pass
+        _ZH = out
+        return out
 
 
 def _search_site(query, limit=10):
@@ -245,14 +315,35 @@ def search(query, limit=10):
         return []
     at, rows = _index()
     if not rows:
-        return _search_site(query, limit)
-    hits = _match(rows, query, limit)
-    if hits:
-        return hits
-    if time.time() - at > INDEX_MISS_RETRY:
-        _at, rows = _index(force=True)
+        hits = _search_site(query, limit)
+    else:
         hits = _match(rows, query, limit)
-    return hits
+        if not hits and time.time() - at > INDEX_MISS_RETRY:
+            _at, rows = _index(force=True)
+            hits = _match(rows, query, limit)
+
+    # 再补上 GCM 的聚合库（风灵主站/归档、XiaoXing、CT、TheCheatScript 等），只读本地文件。
+    # 它的标题是英文，用 translations.json 反查中文名一起参与匹配，中文查询才搜得到。
+    gcm = _gcm_index()
+    if gcm:
+        zh = _zh_lookup()
+        pool = []
+        for title, url, _o, _v in gcm:
+            cn = zh.get(_norm(title))
+            if cn:
+                pool.append((cn, url))
+            pool.append((title, url))
+        extra = _match(pool, query, limit * 3)
+        if extra:
+            seen = {t.casefold() for t, _u in hits}
+            seen_urls = {u for _t, u in hits}
+            for title, url in extra:
+                if title.casefold() in seen or url in seen_urls:
+                    continue
+                seen.add(title.casefold())
+                seen_urls.add(url)
+                hits.append((title, url))
+    return hits[:limit]
 
 
 _DETAIL_CACHE = {}
@@ -287,6 +378,13 @@ def detail(page_url):
     hit = _DETAIL_CACHE.get(page_url)
     if hit and now - hit[0] < DETAIL_TTL:
         return hit[1]
+
+    host = urllib.parse.urlparse(page_url).netloc.lower()
+    if "flingtrainer.com" not in host:
+        # 聚合库里还有 TheCheatScript / XiaoXing / 论坛等来源，各自页面结构不同，
+        # 目前只有解析不了的提示，不要假装能下。
+        return {"title": "", "version": "", "downloads": [],
+                "note": "该来源（%s）暂不支持自动下载" % (host or "未知")}
 
     html, _u = _get(page_url)
     html = html.decode("utf-8", "replace")
@@ -353,7 +451,7 @@ def fetch(page_url, outdir, pick=0, progress=None):
     """下载到 outdir/，若是 zip 则解压。返回 {folder, file, size, ...}。"""
     info = detail(page_url)
     if not info["downloads"]:
-        raise RuntimeError("详情页里没找到可下载的文件")
+        raise RuntimeError(info.get("note") or "详情页里没找到可下载的文件")
     name, url, kind = info["downloads"][pick] if len(info["downloads"]) > pick else info["downloads"][0]
     os.makedirs(outdir, exist_ok=True)
     base = re.sub(r"\.(zip|rar|7z|exe)$", "", name, flags=re.I)
