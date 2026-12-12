@@ -57,3 +57,6 @@ _check/report_*.json
 
 # 离线体验壳产物（与正式 dist 分离）
 /dist-preview/
+
+# ---- 自检产生的夹具备份 ----
+_check/fakesteam/**/*.bak-*
