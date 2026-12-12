@@ -4,6 +4,12 @@
 
 > 2026-12-10 交付补充：最新功能与接口以 UPDATES.md 和 docs/DEVELOPMENT_HANDOFF.md 为准；Windows 构建以 docs/BUILD_WINDOWS.md 为准。旧章节中的单一社区入口、仓库覆盖判断与打包命令属于历史记录。本次候选查询使用 community_sources.py，Spec 明确收集正式 webui，build.bat 使用独立环境与固定构建依赖。本轮未构建 Windows EXE。
 
+> **2026-12-11 补充**：净化与归属记录在 `agent.py`——`backup/unlock-ownership.json`、`GET /api/cleanup-plan`、`POST /api/client-cleanup`；只读比对 `GET /api/snapshot-check`；真实数据 `GET /api/dlc`、`GET /api/workshop`、`GET /api/workshop-cover/<id>.jpg`、`POST /api/workshop-open`。正式 EXE 已构建，实机验证范围见 [更新记录](UPDATES.md)。
+
+> **2026-12-11 补充（工作台）**：配色与主题在 `webui/workbench-src/` 的 `shelf.tokens.css`（紫色主色）、`desktop.model.js`（默认 `system`）、`unified.src.html`（首屏取系统主题）；窗口底色由 `app_web.py` 按系统主题取。修改器界面在 `webui/workbench.live.js`，接口是 `GET /api/trainer-search`、`GET /api/trainer-detail`、`GET /api/trainer-list`、`POST /api/trainer-get`、`POST /api/trainer-remove`、`POST /api/trainer-open`，抓取实现为 `trainer_manager.py`（只放行 flingtrainer.com 的 https 地址）；搜索只查本地索引（`post-sitemap.xml` 落盘到状态目录的 `trainer-index.json`，路径由 `agent.py` 调 `trainer_manager.configure()` 指定），索引不可用才退回站内搜索页。创意工坊修补入口读 `GET /api/workshop-watch`，开关用 `POST /api/workshop-watch`。正式页面由 `node scripts/build-workbench.cjs` 生成，不要手改 `webui/workbench.html`。
+
+> **2026-12-12 补充（DLC 只需授权）**：实测 appid 1468810（鬼谷八荒，本体已购买）——只写 `addappid(<dlc>)` 就能让游戏认 DLC，**不需要枚举 depot、不需要清单、不联网**。反证：注释掉这几行并重启 Steam，DLC 立即失效；恢复后重新生效。因此 `POST /api/dlc-apply` 刻意绕开 `fetch_depots`。原因：DLC 内容本来就在已拥有的本体 depot 里，缺的只是授权标记；而 `api.steamcmd.net` 对 1468810 返回 `_missing_token`，走完整入库会在第一步就失败（`community_sources.py` 的 CaiGames 源转发同一份数据，同样失败）。前提是**本体已经拥有**；纯未拥有游戏的 DLC 仍需 depot + 清单，不要误用这条路径。
+
 写给后续接手的人或 AI：改之前先读这里，改完按 §9 自检。
 所有路径都相对当前仓库根目录。
 
@@ -158,6 +164,7 @@ agent.main()
 | `/api/trainer-remove` | `{name}` | `{ok, steps[]}`；`name` 必须是 `BASE_DIR/trainers/` 下的一级目录名（含 `..`、分隔符或不存在 → `ok: false`） |
 | `/api/trainer-open` | `{name}` | `{ok, msg}`；同上路径限制，用 `os.startfile` 打开目录 |
 | `/api/lua-write` | `{appid, text}` | `{ok, changed, files: [{path, backup}], message}`。内容为空、括号/字符串/多行注释没闭合、缺主 `addappid(<appid>)`、超过 1 MB → 400；准备任务在跑 → 409。每个副本先写 `<path>.bak-%Y%m%d-%H%M%S` 再原子覆盖，保留原换行与 BOM；内容没变不写盘（`changed: false`） |
+| `/api/dlc-apply` | `{appid, dlc: [id], mode?: "add"\|"remove"}` | `{ok, changed, appid, mode, added[], removed[], files[], message}`；lua 不存在时按需创建。只增删 `addappid(<dlc>)` 行，**不查 depot、不下载清单、不联网**；`remove` 是把行注释掉而不是删除。非法 appid、空列表、超 200 个 → 400；准备任务在跑 → 409 |
 | `/api/lua-open` | `{appid}` | `{ok, msg}`；`os.startfile` 打开 lua 所在目录，没有 lua → `ok: false`。准备任务在跑 → 409 |
 | `/api/steam-restart` | `{}` | `{ok, steps[]}`；结束 Steam 再启动 `steam.exe`。不受 `configuration_busy()` 限制 |
 

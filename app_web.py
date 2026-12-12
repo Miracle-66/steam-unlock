@@ -155,6 +155,18 @@ def _edge_window(srv, url):
         srv.shutdown()
 
 
+def _window_bg():
+    """窗口底色跟随系统主题（AppsUseLightTheme），避免页面首帧闪错颜色。"""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as key:
+            light, _ = winreg.QueryValueEx(key, "AppsUseLightTheme")
+        return "#f4f4f7" if int(light) else "#17171b"
+    except Exception:
+        return "#f2f4f8"
+
+
 def run(srv):
     _dpi_aware()
     host, port = srv.server_address[0], srv.server_address[1]
@@ -177,7 +189,7 @@ def run(srv):
     try:
         webview.create_window(TITLE, url, width=int(w / d), height=int(h / d),
                               min_size=(mw, mh), text_select=True,
-                              background_color="#f2f4f8")
+                              background_color=_window_bg())
         threading.Thread(target=_decorate, daemon=True).start()
         webview.start()
     except Exception:

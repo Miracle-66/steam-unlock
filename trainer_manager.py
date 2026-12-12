@@ -11,9 +11,12 @@ GCM 是 GPL-3.0，把它的代码/二进制并进本项目会让整个项目受 
 数据源
 ------
 FLiNG Trainer 官网（公开页面，无需登录）：
-    搜索  https://flingtrainer.com/?s=<关键词>
+    索引  https://flingtrainer.com/post-sitemap.xml  ->  整站修改器页，一次抓取后落盘缓存
     详情  https://flingtrainer.com/trainer/<slug>/
     下载  https://flingtrainer.com/downloads/<hash>,,  ->  302  ->  302  ->  xxx.zip
+
+搜索只查本地索引，不联网：站内搜索页会随机掐断连接（IncompleteRead），每次查询都去抓它既慢又容易失败。
+索引缺失或过期时才重新抓 sitemap；连 sitemap 都拿不到时，才退回站内搜索页。
 
 用法
 ----
@@ -22,18 +25,24 @@ FLiNG Trainer 官网（公开页面，无需登录）：
     python trainer_manager.py get <详情页URL> --dir D:\trainers
 """
 
+import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
 import zipfile
 
 BASE = "https://flingtrainer.com"
+INDEX_URL = "https://flingtrainer.com/post-sitemap.xml"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
 TIMEOUT = 25
+INDEX_TTL = 24 * 3600        # 本地索引超过一天就重建
+INDEX_MISS_RETRY = 6 * 3600  # 没命中且索引超过 6 小时，重建一次再找
+INDEX_RETRY_GAP = 300        # 重建失败后至少隔 5 分钟再试
 
 
 def _opener(use_proxy=True):
@@ -99,8 +108,119 @@ def _peek(url, referer=None):
     return _retry(attempt, times=3, backoff=0.4)
 
 
-def search(query, limit=10):
-    """返回 [(标题, 详情页URL)]。"""
+# ------------------------------------------------- 本地索引
+_INDEX_LOCK = threading.Lock()
+_INDEX = None      # (抓取时间, [(标题, 详情页 URL)])
+_LAST_TRY = 0.0
+CACHE_FILE = ""    # 由调用方指定；打包后模块目录是临时解压目录，写进去下次就没了
+
+
+def configure(cache_file):
+    """指定索引缓存文件路径。"""
+    global CACHE_FILE
+    CACHE_FILE = cache_file or ""
+
+
+def _slug_title(url):
+    words = [w for w in url.rstrip("/").rsplit("/", 1)[-1].split("-") if w]
+    while words and words[-1].isdigit() and len(words[-1]) > 6:
+        words.pop()  # 末尾的长数字是文章编号，不属于标题
+    return " ".join(w[:1].upper() + w[1:] for w in words)
+
+
+def _parse_index(xml):
+    rows, seen = [], set()
+    for loc in re.findall(r"<loc>([^<]+)</loc>", xml):
+        if "/trainer/" not in loc or loc in seen:
+            continue
+        seen.add(loc)
+        title = _slug_title(loc)
+        if title:
+            rows.append((title, loc))
+    return rows
+
+
+def _read_cache():
+    if not CACHE_FILE:
+        return None
+    try:
+        with open(CACHE_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+        rows = [(str(t), str(u)) for t, u in data.get("rows") or []]
+        return (float(data.get("at") or 0), rows) if rows else None
+    except Exception:
+        return None
+
+
+def _write_cache(at, rows):
+    if not CACHE_FILE:
+        return
+    try:
+        os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
+        tmp = CACHE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"at": at, "rows": rows}, f, ensure_ascii=False)
+        os.replace(tmp, CACHE_FILE)
+    except Exception:
+        pass
+
+
+def _index(force=False):
+    """返回 (抓取时间, [(标题, 详情页 URL)])；重建失败就退回旧缓存，都没有则为空。"""
+    global _INDEX, _LAST_TRY
+    with _INDEX_LOCK:
+        now = time.time()
+        if _INDEX is None:
+            _INDEX = _read_cache()
+        if _INDEX and not force and now - _INDEX[0] < INDEX_TTL:
+            return _INDEX
+        if force and now - _LAST_TRY < INDEX_RETRY_GAP:
+            return _INDEX or (0.0, [])
+        _LAST_TRY = now
+        known = _INDEX
+        try:
+            rows = _parse_index(_get(INDEX_URL)[0].decode("utf-8", "replace"))
+            if not rows:
+                raise RuntimeError("站点索引里没有修改器条目")
+        except Exception:
+            if known:
+                _INDEX = known
+                return known
+            return (0.0, [])
+        _INDEX = (now, rows)
+        _write_cache(now, rows)
+        return _INDEX
+
+
+def _norm(text):
+    return re.sub(r"[^0-9a-z]+", " ", (text or "").lower()).strip()
+
+
+def _acronym_hit(token, words):
+    """token 等于标题里连续若干词的首字母，例如 gta -> Grand Theft Auto。"""
+    if len(token) < 2:
+        return False
+    initials = [w[0] for w in words]
+    return any("".join(initials[i:i + len(token)]) == token
+               for i in range(len(initials) - len(token) + 1))
+
+
+def _match(rows, query, limit):
+    tokens = _norm(query).split()
+    if not tokens:
+        return []
+    hits = []
+    for title, url in rows:
+        hay = _norm(title)
+        words = hay.split()
+        if all(t in hay or _acronym_hit(t, words) for t in tokens):
+            hits.append((len(words), len(hay), title, url))
+    hits.sort()
+    return [(t, u) for _n, _l, t, u in hits[:limit]]
+
+
+def _search_site(query, limit=10):
+    """站内搜索页。索引不可用时才走这里。"""
     url = "%s/?s=%s" % (BASE, urllib.parse.quote(query))
     html = _get(url)[0].decode("utf-8", "replace")
     found = re.findall(r'<h2[^>]*>\s*<a[^>]+href="(https://flingtrainer\.com/trainer/[^"]+)"[^>]*>(.*?)</a>',
@@ -116,6 +236,23 @@ def search(query, limit=10):
         if len(out) >= limit:
             break
     return out
+
+
+def search(query, limit=10):
+    """返回 [(标题, 详情页URL)]。先查本地索引，没命中才考虑重建；索引不可用才退回站内搜索页。"""
+    query = (query or "").strip()
+    if not query:
+        return []
+    at, rows = _index()
+    if not rows:
+        return _search_site(query, limit)
+    hits = _match(rows, query, limit)
+    if hits:
+        return hits
+    if time.time() - at > INDEX_MISS_RETRY:
+        _at, rows = _index(force=True)
+        hits = _match(rows, query, limit)
+    return hits
 
 
 _DETAIL_CACHE = {}

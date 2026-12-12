@@ -306,6 +306,26 @@ def main():
     code, body = call("POST", "/api/lua-open", {"appid": "999999"})
     check("打开不存在的文件夹", body.get("ok") is False, body.get("msg"))
 
+    dlc_lua = os.path.join(FAKE_STEAM, "config", "lua", "100030.lua")
+    if os.path.exists(dlc_lua):
+        os.remove(dlc_lua)
+    code, body = call("POST", "/api/dlc-apply",
+                      {"appid": "100030", "dlc": ["3000001", "3000002"]})
+    text = open(dlc_lua, encoding="utf-8").read() if os.path.exists(dlc_lua) else ""
+    check("DLC 授权就地新建 lua",
+          code == 200 and body.get("added") == ["3000001", "3000002"]
+          and "addappid(100030)" in text and "addappid(3000001)" in text
+          and "addappid(3000002)" in text, body.get("message"))
+    code, body = call("POST", "/api/dlc-apply",
+                      {"appid": "100030", "dlc": ["3000001"], "mode": "remove"})
+    text = open(dlc_lua, encoding="utf-8").read()
+    check("DLC 授权可撤销",
+          code == 200 and body.get("removed") == ["3000001"]
+          and "--addappid(3000001)" in text and "\naddappid(3000002)" in text,
+          body.get("removed"))
+    code, body = call("POST", "/api/dlc-apply", {"appid": "abc", "dlc": ["3000001"]})
+    check("非法 App ID 被拒", code == 400, body.get("error"))
+
     bad = RESULTS.count(False)
     print("=" * 46)
     print("PASS %d / FAIL %d" % (len(RESULTS) - bad, bad))

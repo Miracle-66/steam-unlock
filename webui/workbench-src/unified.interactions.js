@@ -1,23 +1,5 @@
 'use strict';
-const ux={pinned:false,guard:0,dropTarget:null,drag:null,loadFile:0,compact:false};
-function railAnchor(){
-  const main=$('main'),top=main.getBoundingClientRect().top;
-  const cards=$('gameList').children,edge=Math.max(top,document.querySelector('.u-lib-tools').getBoundingClientRect().bottom);
-  let lo=0,hi=cards.length;
-  while(lo<hi){const i=(lo+hi)>>1;if(cards[i].getBoundingClientRect().bottom<=edge)lo=i+1;else hi=i;}
-  const card=cards[lo];return card?{card,offset:card.getBoundingClientRect().top-top}:null;
-}
-function syncRail({anchor=true}={}){
-  const main=$('main'),compact=!ux.pinned&&u.page==='lib'&&main.scrollTop>35;
-  if(ux.compact===compact)return;
-  const mark=anchor&&u.page==='lib'&&main.scrollTop>0?railAnchor():null;
-  ux.compact=compact;$('app').dataset.compactRail=String(compact);
-  if(mark){const delta=mark.card.getBoundingClientRect().top-main.getBoundingClientRect().top-mark.offset;if(delta){ux.guard=performance.now()+110;main.scrollTop+=delta;}}
-}
-function toggleRailPin(){
-  ux.pinned=!ux.pinned;$('uPin').setAttribute('aria-pressed',String(ux.pinned));
-  const title=ux.pinned?'取消固定侧栏':'固定侧栏';$('uPin').setAttribute('aria-label',title);$('uPin').title=title;$('uPin').querySelector('.u-nav-text').textContent=title;syncRail();
-}
+const ux={dropTarget:null,drag:null,loadFile:0};
 function resizeLog(height){
   const stage=$('main').parentElement,available=stage.clientHeight-$('setupStrip').offsetHeight-$('openDock').closest('footer').offsetHeight;
   const max=Math.max(110,Math.min(380,available-120)),value=Math.max(110,Math.min(max,Math.round(height)));

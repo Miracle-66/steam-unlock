@@ -33,6 +33,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -249,24 +251,29 @@ def install_kernel(write_cfg=True, close_steam=False):
     if not is_admin():
         steps.append("[提示] 当前没有管理员权限，若 Steam 装在 Program Files 会写入失败。")
 
+    stamp = time.strftime("%Y%m%d-%H%M%S")
     for name in KERNEL_FILES:
         src = os.path.join(PAYLOAD, name)
         dst = os.path.join(root, name)
         if not os.path.exists(src):
             return False, steps + ["安装包缺少 %s，请重新下载完整版本。" % name]
-        if os.path.exists(dst):
+        original = ""
+        existed = os.path.exists(dst)
+        if existed:
             try:
                 if sha256_file(src) == sha256_file(dst):
                     steps.append("%s 已是最新，跳过" % name)
+                    record_ownership(dst, "kernel")
                     continue
             except Exception:
                 pass
-            bak = "%s.bak-%s" % (dst, time.strftime("%Y%m%d-%H%M%S"))
+            bak = "%s.bak-%s" % (dst, stamp)
             try:
                 shutil.copy2(dst, bak)
+                original = bak
                 steps.append("已备份原 %s -> %s" % (name, os.path.basename(bak)))
             except Exception as e:
-                steps.append("[警告] 备份 %s 失败：%s" % (name, e))
+                steps.append("[警告] 备份 %s 失败：%s；覆盖后无法还原原文件" % (name, e))
         try:
             shutil.copy2(src, dst)
             steps.append("已写入 %s（%d KB）" % (name, os.path.getsize(dst) // 1024))
@@ -275,6 +282,9 @@ def install_kernel(write_cfg=True, close_steam=False):
                                    "请以管理员身份运行。" % name]
         except Exception as e:
             return False, steps + ["写入 %s 失败：%s" % (name, e)]
+        if not record_ownership(dst, "kernel", original=original,
+                                unbacked=bool(existed and not original)):
+            steps.append("[警告] 未能记录 %s 的归属信息，净化时不会处理它" % name)
 
     if write_cfg:
         cfg_path = os.path.join(root, CFG_NAME)
@@ -285,9 +295,23 @@ def install_kernel(write_cfg=True, close_steam=False):
             if "BootStrapperInhibitAll" in old:
                 steps.append("steam.cfg 已存在且已冻结更新，跳过")
             else:
-                with open(cfg_path, "w", encoding="utf-8", newline="") as f:
-                    f.write(CFG_BODY)
-                steps.append("已写入 steam.cfg（冻结 Steam 更新，防止内核被覆盖）")
+                original = ""
+                if os.path.exists(cfg_path):
+                    bak = "%s.bak-%s" % (cfg_path, stamp)
+                    try:
+                        shutil.copy2(cfg_path, bak)
+                        original = bak
+                        steps.append("已备份原 steam.cfg -> %s" % os.path.basename(bak))
+                    except Exception as e:
+                        steps.append("[警告] 备份 steam.cfg 失败：%s；未覆盖现有配置" % e)
+                        original = None
+                if original is None:
+                    pass
+                else:
+                    with open(cfg_path, "w", encoding="utf-8", newline="") as f:
+                        f.write(CFG_BODY)
+                    steps.append("已写入 steam.cfg（冻结 Steam 更新，防止内核被覆盖）")
+                    record_ownership(cfg_path, "cfg", original=original)
         except Exception as e:
             steps.append("[警告] 写入 steam.cfg 失败：%s" % e)
 
@@ -424,6 +448,11 @@ def run_job(jid, apikey, appid):
         info = inspect(appid)
         if not info["lua"]:
             raise RuntimeError("清单已下载，但本地配置未生成，请查看日志后重试。")
+        try:
+            for path in lua_files(appid):
+                record_ownership(path, "lua", appid=appid)
+        except Exception:
+            pass
         partial = done < total or any("查不到密钥" in ln for ln in log)
         job["summary"] = {"ok": done, "total": total, "inspect": info,
                           "retry_target": appid,
@@ -867,8 +896,114 @@ def lua_write(appid, text, expected=None):
     if not written:
         return {"ok": True, "changed": False, "files": [],
                 "message": "内容没有变化"}
+    for item in written:
+        record_ownership(item["path"], "lua", original=item["backup"],
+                         appid=str(appid))
     return {"ok": True, "changed": True, "files": written,
             "message": "已保存 %d 个文件；重启 Steam 后生效" % len(written)}
+
+
+DLC_MAX = 200
+DLC_SECTION = "-- DLC"
+
+
+def _dlc_line_re(item):
+    return re.compile(r"^(\s*)(--)?\s*addappid\s*\(\s*%s\s*[,)]" % re.escape(item))
+
+
+def _find_appid_line(lines, item):
+    """返回 (行号, 是否被注释)；没有返回 (None, False)。"""
+    pat = _dlc_line_re(item)
+    for i, line in enumerate(lines):
+        m = pat.match(line)
+        if m:
+            return i, bool(m.group(2))
+    return None, False
+
+
+def merge_dlc_text(text, appid, ids, mode="add"):
+    """在 lua 文本里增删 DLC 的授权行，只动 addappid，不碰 depot / setManifestid。
+
+    实测（2026-12-12，鬼谷八荒 1468810）：本体已拥有时，仅写 addappid(dlc) 就能让
+    游戏认 DLC，不需要枚举 depot、不需要清单——所以这里刻意不查任何网络。
+    """
+    lines = (text or "").split("\n")
+    added, removed = [], []
+
+    base_idx, base_commented = _find_appid_line(lines, str(appid))
+    if base_idx is None:
+        lines.insert(0, "addappid(%s)" % appid)
+    elif base_commented:
+        lines[base_idx] = re.sub(r"^(\s*)--\s*", r"\1", lines[base_idx])
+
+    if mode == "remove":
+        for item in ids:
+            idx, commented = _find_appid_line(lines, item)
+            if idx is None or commented:
+                continue
+            lines[idx] = re.sub(r"^(\s*)", r"\1--", lines[idx])
+            removed.append(item)
+    else:
+        pending = []
+        for item in ids:
+            idx, commented = _find_appid_line(lines, item)
+            if idx is None:
+                pending.append(item)
+            elif commented:
+                lines[idx] = re.sub(r"^(\s*)--\s*", r"\1", lines[idx])
+                added.append(item)
+        if pending:
+            while lines and not lines[-1].strip():
+                lines.pop()
+            if not any(l.strip() == DLC_SECTION for l in lines):
+                lines.append("")
+                lines.append(DLC_SECTION)
+            for item in pending:
+                lines.append("addappid(%s)" % item)
+                added.append(item)
+
+    body = "\n".join(lines)
+    if not body.endswith("\n"):
+        body += "\n"
+    return body, added, removed
+
+
+def dlc_apply(appid, ids, mode="add"):
+    """只写授权：把选中的 DLC 加进（或注释掉）对应 lua，然后返回结果。"""
+    appid = str(appid or "").strip()
+    if not re.fullmatch(r"\d{1,12}", appid):
+        raise ValueError("App ID 格式无效")
+    ids = [str(x).strip() for x in (ids or [])]
+    ids = [x for x in dict.fromkeys(ids) if re.fullmatch(r"\d{1,12}", x)]
+    if not ids:
+        raise ValueError("没有可处理的 DLC App ID")
+    if len(ids) > DLC_MAX:
+        raise ValueError("一次最多处理 %d 个 DLC" % DLC_MAX)
+    ids = [x for x in ids if x != appid]
+
+    files = lua_files(appid)
+    if files:
+        with open(files[0], "rb") as f:
+            text = f.read().decode("utf-8-sig")
+        new_text, added, removed = merge_dlc_text(text, appid, ids, mode)
+        if new_text == text:
+            return {"ok": True, "changed": False, "appid": appid, "mode": mode,
+                    "added": [], "removed": [], "files": [],
+                    "message": "内容没有变化"}
+        res = lua_write(appid, new_text)
+    else:
+        base_dir = package_directories()[0]
+        new_text, added, removed = merge_dlc_text("", appid, ids, mode)
+        path = os.path.join(base_dir, "%s.lua" % appid)
+        os.makedirs(base_dir, exist_ok=True)
+        with library_packages.LOCK:
+            library_packages.atomic_write(path, new_text.encode("utf-8"))
+        record_ownership(path, "lua", appid=appid)
+        res = {"ok": True, "changed": True, "files": [{"path": path, "backup": ""}],
+               "message": "已创建 lua；重启 Steam 后生效"}
+
+    res.update({"appid": appid, "mode": mode, "added": added, "removed": removed})
+    return res
 
 
 def open_lua_dir(appid):
@@ -974,6 +1109,7 @@ def _run_client(job, root, freeze_updates=False):
             if not exists:
                 with open(path, "xb") as file:
                     file.write(CFG_BODY.encode("utf-8"))
+            record_ownership(path, "cfg")
             job["log"].append("已禁止 Steam 客户端自动更新。")
 
         steam_client.run_restore(job, root, PAYLOAD, CLIENT_BACKUP, CLIENT_CACHE,
@@ -993,6 +1129,7 @@ def rollback_client():
 # ------------------------------------------------------------------ 修改器
 
 TRAINER_DIR = os.path.join(BASE_DIR, "trainers")
+trainer_manager.configure(os.path.join(engine.STATE_DIR, "trainer-index.json"))
 
 
 def _trainer_path(name):
@@ -1086,6 +1223,554 @@ def open_trainer(name):
     except Exception as e:
         return False, "打开失败：%s" % e
     return True, "已在资源管理器里打开"
+
+
+# ------------------------------------------------- 归属记录 / 净化 / 只读比对
+
+OWNERSHIP_FILE = os.path.join(BASE_DIR, "backup", "unlock-ownership.json")
+OWNERSHIP_LOCK = threading.Lock()
+WORKSHOP_API = ("https://api.steampowered.com/ISteamRemoteStorage/"
+                "GetPublishedFileDetails/v1/")
+WORKSHOP_COVER_DIR = os.path.join(engine.STATE_DIR, "covers", "workshop")
+
+
+def _ownership_load():
+    try:
+        with open(OWNERSHIP_FILE, encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return {"version": 1, "files": {}}
+    if not isinstance(data, dict) or not isinstance(data.get("files"), dict):
+        return {"version": 1, "files": {}}
+    return data
+
+
+def record_ownership(path, kind, original=None, appid="", unbacked=False):
+    """记下 Unlock 写过的文件：写入后的哈希，以及被覆盖文件的备份位置。
+
+    没有这条记录的文件，净化时一律不碰——不按文件名猜测归属。
+    """
+    path = os.path.normpath(path)
+    try:
+        digest = sha256_file(path)
+        size = os.path.getsize(path)
+    except Exception:
+        return False
+    with OWNERSHIP_LOCK:
+        data = _ownership_load()
+        entry = data["files"].get(path) or {}
+        if original is None:
+            original = entry.get("original")
+        data["files"][path] = {
+            "kind": kind, "sha256": digest, "size": size,
+            "original": original or "", "appid": str(appid or ""),
+            "unbacked": bool(unbacked) or bool(entry.get("unbacked")),
+            "recorded_at": time.time()}
+        try:
+            library_packages.atomic_write(
+                OWNERSHIP_FILE,
+                json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
+        except Exception:
+            return False
+    return True
+
+
+def _inside_root(path, root):
+    try:
+        return os.path.commonpath([os.path.abspath(path), os.path.abspath(root)]) \
+            == os.path.abspath(root)
+    except Exception:
+        return False
+
+
+def _cfg_is_ours(path):
+    try:
+        with open(path, "rb") as f:
+            body = f.read(64 * 1024 + 1)
+    except Exception:
+        return False
+    return body.replace(b"\r\n", b"\n").strip() \
+        == CFG_BODY.encode("utf-8").replace(b"\r\n", b"\n").strip()
+
+
+def cleanup_plan(keep_lua=True):
+    """净化预检：列出能核实归属的写入，以及明确不会处理的文件。只读，不改任何东西。"""
+    root = engine.STEAM_DIR
+    blocked = []
+    if not engine._looks_like_steam(root):
+        blocked.append("没有找到有效的 Steam 安装目录。")
+    if steam_running():
+        blocked.append("Steam 正在运行，请先完全退出 Steam。")
+    if CLIENT_OPERATION_LOCK.locked():
+        blocked.append("已有 Steam 客户端操作正在运行。")
+    if configuration_busy():
+        blocked.append("游戏准备任务正在运行，请完成后再净化。")
+
+    data = _ownership_load()
+    items, owned = [], set()
+    for path, entry in sorted(data["files"].items()):
+        p = os.path.normpath(path)
+        kind = entry.get("kind") or ""
+        item = {"path": p, "name": os.path.basename(p), "kind": kind,
+                "action": "skip", "reason": "", "appid": entry.get("appid") or "",
+                "original": entry.get("original") or ""}
+        items.append(item)
+        if not _inside_root(p, root):
+            item["reason"] = "不在当前 Steam 目录内，不会处理"
+            continue
+        owned.add(os.path.normcase(os.path.abspath(p)))
+        if not os.path.isfile(p):
+            item["reason"] = "文件已不存在"
+            item["action"] = "gone"
+            continue
+        try:
+            current = sha256_file(p)
+        except Exception:
+            item["reason"] = "无法读取文件，不会处理"
+            continue
+        if current != entry.get("sha256"):
+            item["reason"] = "记录之后被修改过，无法确认归属，不会处理"
+            continue
+        if kind == "cfg":
+            if not _cfg_is_ours(p):
+                item["reason"] = "内容与 Unlock 写入的不一致，不会处理"
+                continue
+            item["action"] = "restore" if item["original"] and os.path.isfile(item["original"]) else "remove"
+            item["reason"] = "恢复被覆盖的原配置" if item["action"] == "restore" else "删除 Unlock 写入的配置"
+        elif kind == "kernel":
+            if entry.get("unbacked"):
+                item["reason"] = "覆盖前没能备份原文件，无法安全还原，不会处理"
+                continue
+            item["action"] = "restore" if item["original"] and os.path.isfile(item["original"]) else "remove"
+            item["reason"] = "还原覆盖前的原文件" if item["action"] == "restore" else "删除 Unlock 写入的内核文件"
+        elif kind == "lua":
+            if keep_lua:
+                item["action"] = "keep"
+                item["reason"] = "按选择保留 Lua"
+            else:
+                item["action"] = "remove"
+                item["reason"] = "删除 Unlock 写入的 Lua"
+        else:
+            item["reason"] = "未知的记录类型，不会处理"
+
+    unverified = []
+    for name in KERNEL_FILES + [CFG_NAME]:
+        p = os.path.join(root, name)
+        if os.path.isfile(p) and os.path.normcase(os.path.abspath(p)) not in owned:
+            unverified.append({"path": p, "name": name,
+                               "reason": "没有 Unlock 写入记录，不会按文件名删除"})
+    actionable = [i for i in items if i["action"] in ("restore", "remove")]
+    return {"steam_dir": root, "keep_lua": bool(keep_lua), "blocked": blocked,
+            "items": items, "unverified": unverified, "actionable": len(actionable),
+            "message": ("没有可核实的 Unlock 写入记录，净化不会改动任何文件。"
+                        if not actionable else
+                        "将处理 %d 个可核实的文件；其余文件保持原样。" % len(actionable))}
+
+
+def apply_cleanup(keep_lua=True):
+    """执行净化。逐个备份当前内容，失败时整体回滚。返回 (ok, 步骤日志, 预检结果)。"""
+    plan = cleanup_plan(keep_lua)
+    if plan["blocked"]:
+        return False, list(plan["blocked"]), plan
+    todo = [i for i in plan["items"] if i["action"] in ("restore", "remove")]
+    if not todo:
+        return False, ["没有可核实的 Unlock 写入需要撤销，未改动任何文件。"], plan
+
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup_dir = os.path.join(BASE_DIR, "backup", "cleanup-%s" % stamp)
+    steps, index, done = [], [], []
+    try:
+        os.makedirs(backup_dir, exist_ok=False)
+        for n, item in enumerate(todo):
+            bak = os.path.join(backup_dir, "%04d-%s" % (n, item["name"]))
+            shutil.copy2(item["path"], bak)
+            index.append({"path": item["path"], "backup": bak,
+                          "action": item["action"], "original": item["original"]})
+        with open(os.path.join(backup_dir, "index.json"), "w", encoding="utf-8") as f:
+            json.dump(index, f, ensure_ascii=False, indent=2)
+        for item in todo:
+            if item["action"] == "restore" and os.path.isfile(item["original"]):
+                shutil.copy2(item["original"], item["path"])
+                steps.append("已还原 %s" % item["name"])
+            else:
+                os.remove(item["path"])
+                steps.append("已删除 %s" % item["name"])
+            done.append(item)
+    except Exception as error:
+        for entry in reversed(index):
+            try:
+                if os.path.isfile(entry["backup"]):
+                    shutil.copy2(entry["backup"], entry["path"])
+            except Exception:
+                pass
+        return False, steps + ["净化失败，已恢复原状：%s" % error], plan
+
+    with OWNERSHIP_LOCK:
+        data = _ownership_load()
+        for item in done:
+            data["files"].pop(os.path.normpath(item["path"]), None)
+        try:
+            library_packages.atomic_write(
+                OWNERSHIP_FILE,
+                json.dumps(data, ensure_ascii=False, indent=2).encode("utf-8"))
+        except Exception:
+            steps.append("[警告] 归属记录未能更新")
+    steps.append("本次改动已备份到 %s" % backup_dir)
+    if keep_lua:
+        steps.append("Lua 配置按选择保留。")
+    steps.append("Steam 客户端的自动更新已恢复；重启 Steam 后生效。")
+    return True, steps, plan
+
+
+# --------------------------------------------------------- 只读快照比对
+
+def snapshot_check(appid):
+    """只读比对：本地 Lua 固定的清单号 vs Steam 公开的当前清单号，并探测 Hub 是否有这些清单。
+
+    不写任何文件。state 区分 current / update / missing / partial / auth / network /
+    unavailable，缺版本与网络、权限失败不会混在一起。
+    """
+    appid = str(appid or "").strip()
+    if not re.fullmatch(r"\d{1,12}", appid):
+        raise ValueError("App ID 格式无效")
+    files = lua_files(appid)
+    local_refs = {}
+    if files:
+        try:
+            with open(files[0], encoding="utf-8-sig", errors="replace") as f:
+                local_refs = library_packages.refs(f.read())
+        except Exception:
+            local_refs = {}
+    cached = sum(1 for d, g in local_refs.items()
+                 if os.path.isfile(os.path.join(engine.DEFAULT_DIR,
+                                                "%s_%s.manifest" % (d, g))))
+    out = {"appid": appid, "checked_at": time.time(), "need_key": False,
+           "key_url": engine.KEY_URL,
+           "local": {"depots": len(local_refs), "cached": cached, "lua": bool(files)},
+           "remote": {"depots": 0, "name": ""},
+           "changed": [], "missing": [],
+           "hub": {"probed": 0, "absent": [], "auth": False, "network": False},
+           "state": "network", "message": ""}
+    try:
+        name, deps = engine.fetch_depots(appid)
+    except Exception as error:
+        text = str(error)
+        if "HTTP" in text:
+            out["state"] = "network"
+            out["message"] = "Steam 公开清单查询失败（%s），无法比对。" % text
+        else:
+            out["state"] = "unavailable"
+            out["message"] = "Steam 公开渠道没有这个 App ID 的清单信息（%s）。" % text
+        return out
+    out["remote"] = {"depots": len(deps), "name": name}
+    remote = {}
+    for depotid, _branch, gid, _size in deps:
+        remote.setdefault(depotid, gid)
+    for depotid, gid in sorted(remote.items()):
+        if depotid not in local_refs:
+            out["missing"].append({"depot": depotid, "remote": gid})
+        elif local_refs[depotid] != gid:
+            out["changed"].append({"depot": depotid, "local": local_refs[depotid],
+                                   "remote": gid})
+
+    key = (engine.load_state().get("apikey") or "").strip()
+    if not key:
+        out["state"] = "auth"
+        out["need_key"] = True
+        out["message"] = "没有 Hub Key，无法确认 Hub 是否有可用清单；可以先查社区候选。"
+        return out
+    for depotid, _branch, gid, _size in deps[:4]:
+        url = "%s?%s" % (engine.MANIFEST_API, urlencode(
+            {"apikey": key, "depotid": depotid, "manifestid": gid}))
+        try:
+            code, _body = engine.http_get(url, timeout=25, retries=1, quiet=True)
+        except Exception:
+            code = 0
+        out["hub"]["probed"] += 1
+        if code == 200:
+            continue
+        if code == 404:
+            out["hub"]["absent"].append(depotid)
+        elif code == 403:
+            out["hub"]["auth"] = True
+        else:
+            out["hub"]["network"] = True
+
+    hub = out["hub"]
+    if hub["auth"] and not hub["absent"]:
+        out["state"] = "auth"
+        out["need_key"] = True
+        out["message"] = "Hub Key 无效或已过期，无法确认 Hub 版本；可以先查社区候选。"
+    elif hub["absent"] and len(hub["absent"]) == hub["probed"]:
+        out["state"] = "missing"
+        out["message"] = "Hub 没有这个游戏所需的清单版本；本地配置未改动，可以查社区候选。"
+    elif hub["absent"]:
+        out["state"] = "partial"
+        out["message"] = "Hub 缺少 %d 个 depot 的清单；可以查社区候选补齐。" % len(hub["absent"])
+    elif hub["network"]:
+        out["state"] = "network"
+        out["message"] = "Hub 查询失败或被限流，这次无法确认版本；稍后重试。"
+    elif out["changed"] or out["missing"]:
+        out["state"] = "update"
+        out["message"] = "Steam 公开清单已变化：%d 个 depot 需要更新，%d 个本地未登记。" % (
+            len(out["changed"]), len(out["missing"]))
+    else:
+        out["state"] = "current"
+        out["message"] = "本地固定版本与 Steam 公开清单一致。"
+    return out
+
+
+# ------------------------------------------------------------ 真实 DLC
+
+def _store_appdetails(appids, lang="schinese", cc="cn"):
+    out = {}
+    ids = [str(a) for a in appids if re.fullmatch(r"\d{1,12}", str(a or ""))]
+    for i in range(0, len(ids), 20):
+        chunk = ids[i:i + 20]
+        url = "%s?%s" % (STORE_API, urlencode(
+            {"appids": ",".join(chunk), "l": lang, "cc": cc}))
+        try:
+            status, body = engine.http_get(url, timeout=20, retries=1, quiet=True)
+        except Exception:
+            continue
+        if status != 200:
+            continue
+        try:
+            data = json.loads(body.decode("utf-8", "replace"))
+        except Exception:
+            continue
+        if not isinstance(data, dict):
+            continue
+        for aid, node in data.items():
+            if isinstance(node, dict) and node.get("success") \
+                    and isinstance(node.get("data"), dict):
+                out[str(aid)] = node["data"]
+    return out
+
+
+def dlc_rows(appid):
+    """Steam 商店登记的真实 DLC：名称、封面，以及本地 Lua 是否登记了这个 App ID。"""
+    appid = str(appid or "").strip()
+    if not re.fullmatch(r"\d{1,12}", appid):
+        raise ValueError("App ID 格式无效")
+    base = _store_appdetails([appid]).get(appid)
+    if base is None:
+        raise RuntimeError("Steam 商店接口没有返回这个 App ID 的数据。")
+    ids = list(dict.fromkeys(str(x) for x in (base.get("dlc") or [])
+                             if str(x).isdigit()))
+    if not ids:
+        return {"appid": appid, "items": [], "total": 0, "truncated": False,
+                "source": "store", "message": "Steam 商店没有登记这个游戏的 DLC。"}
+    shown = ids[:120]
+    details = _store_appdetails(shown)
+    try:
+        st = engine.load_state() or {}
+    except Exception:
+        st = {}
+    cache = st.get("dlc") if isinstance(st.get("dlc"), dict) else {}
+    parsed = ""
+    try:
+        files = lua_files(appid)
+        if files:
+            with open(files[0], encoding="utf-8-sig", errors="replace") as f:
+                parsed = library_packages.parsing_text(f.read())
+    except Exception:
+        parsed = ""
+    items, dirty = [], False
+    for did in shown:
+        info = details.get(did) or {}
+        entry = cache.get(did) if isinstance(cache.get(did), dict) else {}
+        name = str(info.get("name") or entry.get("name") or "").strip()
+        cover = cover_file(did)
+        if not cover and info.get("header_image"):
+            cover = _save_cover(did, info["header_image"])
+        if name and entry.get("name") != name:
+            entry["name"] = name
+            dirty = True
+        if entry:
+            cache[did] = entry
+        items.append({
+            "appid": did, "name": name or "App ID " + did,
+            "cover": cover_url(did) if cover else "",
+            "configured": bool(parsed) and re.search(
+                r"addappid\(\s*%s\s*[,)]" % did, parsed) is not None})
+    if dirty:
+        try:
+            st["dlc"] = cache
+            engine.save_state(st)
+        except Exception:
+            pass
+    return {"appid": appid, "items": items, "total": len(ids),
+            "truncated": len(ids) > len(shown), "source": "store",
+            "message": "名称与封面来自 Steam 商店；「已纳入」表示本地 Lua 登记了这个 App ID。"}
+
+
+# -------------------------------------------------------- 创意工坊订阅
+
+def _vdf_parse(text):
+    """极简 VDF 解析，够读 appworkshop_<appid>.acf。返回嵌套 dict。"""
+    n = len(text)
+
+    def block(i):
+        out = {}
+        while i < n:
+            while i < n and text[i] in " \t\r\n":
+                i += 1
+            if i >= n:
+                break
+            if text[i] == "}":
+                return out, i + 1
+            if text[i] != '"':
+                i += 1
+                continue
+            key, i = quoted(i)
+            while i < n and text[i] in " \t\r\n":
+                i += 1
+            if i < n and text[i] == "{":
+                out[key], i = block(i + 1)
+            elif i < n and text[i] == '"':
+                out[key], i = quoted(i)
+            else:
+                i += 1
+        return out, i
+
+    def quoted(i):
+        j, buf = i + 1, []
+        while j < n and text[j] != '"':
+            if text[j] == "\\" and j + 1 < n:
+                buf.append(text[j + 1])
+                j += 2
+                continue
+            buf.append(text[j])
+            j += 1
+        return "".join(buf), j + 1
+
+    data, _ = block(0)
+    return data
+
+
+def workshop_cover_file(pid):
+    p = os.path.join(WORKSHOP_COVER_DIR, "%s.jpg" % pid)
+    return p if os.path.isfile(p) else ""
+
+
+def _save_workshop_cover(pid, url):
+    path = os.path.join(WORKSHOP_COVER_DIR, "%s.jpg" % pid)
+    if os.path.isfile(path):
+        return path
+    try:
+        status, body = engine.http_get(url, timeout=20, retries=1, quiet=True)
+    except Exception:
+        return ""
+    if status != 200 or len(body) < 512 or body[:2] != b"\xff\xd8":
+        return ""
+    try:
+        os.makedirs(WORKSHOP_COVER_DIR, exist_ok=True)
+        tmp = path + ".part"
+        with open(tmp, "wb") as f:
+            f.write(body)
+        os.replace(tmp, path)
+    except Exception:
+        return ""
+    return path
+
+
+def _workshop_details(ids):
+    """公开接口取标题、预览图和创建/更新时间；不需要 Web API Key。"""
+    if not ids:
+        return {}
+    form = [("itemcount", str(len(ids)))]
+    form += [("publishedfileids[%d]" % i, pid) for i, pid in enumerate(ids)]
+    try:
+        request = urllib.request.Request(
+            WORKSHOP_API, data=urlencode(form).encode("utf-8"),
+            headers={"User-Agent": engine.UA})
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8", "replace"))
+    except Exception:
+        return {}
+    out = {}
+    for row in (payload.get("response") or {}).get("publishedfiledetails") or []:
+        pid = str(row.get("publishedfileid") or "")
+        if pid:
+            out[pid] = row
+    return out
+
+
+def workshop_rows(appid):
+    """本机 Steam 记录的创意工坊订阅：安装状态与路径由后端核实，不使用演示路径。"""
+    appid = str(appid or "").strip()
+    if not re.fullmatch(r"\d{1,12}", appid):
+        raise ValueError("App ID 格式无效")
+    acf = os.path.join(engine.STEAM_DIR, "steamapps", "appworkshop_%s.acf" % appid)
+    if not os.path.isfile(acf):
+        return {"appid": appid, "items": [], "source": "local",
+                "message": "本机没有这个游戏的创意工坊记录（未订阅或未安装）。"}
+    try:
+        with open(acf, encoding="utf-8", errors="replace") as f:
+            data = _vdf_parse(f.read())
+    except Exception as error:
+        raise RuntimeError("无法读取创意工坊记录：%s" % error)
+    node = data.get("appworkshop_%s" % appid)
+    if not isinstance(node, dict):
+        node = next((v for v in data.values() if isinstance(v, dict)), {})
+    installed = node.get("WorkshopItemsInstalled") \
+        if isinstance(node.get("WorkshopItemsInstalled"), dict) else {}
+    depots = node.get("InstalledDepots") \
+        if isinstance(node.get("InstalledDepots"), dict) else {}
+    ids = sorted(set(installed) | set(depots),
+                 key=lambda x: int(x) if str(x).isdigit() else 0)
+    content_root = os.path.join(engine.STEAM_DIR, "steamapps", "workshop",
+                                "content", appid)
+    details = _workshop_details(ids[:100])
+    items = []
+    for pid in ids[:100]:
+        folder = os.path.join(content_root, str(pid))
+        on_disk = os.path.isdir(folder)
+        info = installed.get(pid) if isinstance(installed.get(pid), dict) else {}
+        depot = depots.get(pid) if isinstance(depots.get(pid), dict) else {}
+        recorded = info.get("timeupdated") or depot.get("timeupdated") or 0
+        try:
+            recorded = int(recorded)
+        except Exception:
+            recorded = 0
+        row = details.get(str(pid)) or {}
+        title = str(row.get("title") or "").strip()
+        cover = ""
+        if row.get("preview_url"):
+            cover = "/api/workshop-cover/%s.jpg" % pid \
+                if _save_workshop_cover(str(pid), row["preview_url"]) else ""
+        try:
+            created = int(row.get("time_created") or 0)
+        except Exception:
+            created = 0
+        items.append({
+            "id": str(pid), "name": title or "创意工坊项目 " + pid,
+            "creator": str(row.get("creator") or ""),
+            "cover": cover, "installed": on_disk,
+            "path": folder if on_disk else "",
+            "size": int(info.get("size") or 0) if str(info.get("size") or "").isdigit() else 0,
+            "recorded_at": recorded, "created_at": created,
+            "time_label": "本地记录时间"})
+    return {"appid": appid, "items": items, "source": "local",
+            "message": "订阅与安装状态来自本机 Steam 记录；封面与标题来自 Steam 公开接口。"
+                       "Steam 不在本机记录订阅时间，这里显示的是本地记录时间。"}
+
+
+def open_workshop_item(appid, pid):
+    appid = str(appid or "").strip()
+    pid = str(pid or "").strip()
+    if not re.fullmatch(r"\d{1,12}", appid) or not re.fullmatch(r"\d{1,20}", pid):
+        return False, "参数不合法"
+    root = os.path.join(engine.STEAM_DIR, "steamapps", "workshop", "content", appid)
+    folder = os.path.normpath(os.path.join(root, pid))
+    if not _inside_root(folder, root) or not os.path.isdir(folder):
+        return False, "本机没有这个创意工坊项目的安装目录"
+    try:
+        os.startfile(folder)
+    except Exception as error:
+        return False, "打开文件夹失败：%s" % error
+    return True, folder
 
 
 # ------------------------------------------------------------------ 页面
@@ -1300,6 +1985,32 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": str(error)}, 400)
             except OSError as error:
                 return self._json({"error": "无法读取配置文件：%s" % error}, 500)
+        if p == "/api/cleanup-plan":
+            keep = (q.get("keep_lua") or ["1"])[0] != "0"
+            return self._json(cleanup_plan(keep))
+        if p == "/api/snapshot-check":
+            try:
+                return self._json(snapshot_check((q.get("appid") or [""])[0]))
+            except ValueError as error:
+                return self._json({"error": str(error)}, 400)
+        if p == "/api/dlc":
+            try:
+                return self._json(dlc_rows((q.get("appid") or [""])[0]))
+            except ValueError as error:
+                return self._json({"error": str(error)}, 400)
+            except Exception as error:
+                return self._json({"error": str(error)}, 502)
+        if p == "/api/workshop":
+            try:
+                return self._json(workshop_rows((q.get("appid") or [""])[0]))
+            except ValueError as error:
+                return self._json({"error": str(error)}, 400)
+            except Exception as error:
+                return self._json({"error": str(error)}, 502)
+        if p.startswith("/api/workshop-cover/"):
+            pid = os.path.splitext(os.path.basename(p))[0]
+            f = workshop_cover_file(pid) if re.fullmatch(r"\d{1,20}", pid) else ""
+            return self._static(f) if f else self._json({"error": "not found"}, 404)
         return self._json({"error": "not found"}, 404)
 
     # ---------- POST ----------
@@ -1402,6 +2113,17 @@ class Handler(BaseHTTPRequestHandler):
             ok, msg = open_trainer(b.get("name"))
             return self._json({"ok": ok, "msg": msg})
 
+        if p == "/api/dlc-apply":
+            try:
+                if configuration_busy():
+                    return self._json({"error": "游戏准备任务正在运行，请完成后再修改配置"}, 409)
+                return self._json(dlc_apply(b.get("appid"), b.get("dlc") or [],
+                                            b.get("mode") or "add"))
+            except ValueError as error:
+                return self._json({"error": str(error)}, 400)
+            except OSError as error:
+                return self._json({"error": "无法读写配置文件：%s" % error}, 500)
+
         if p in ("/api/lua-write", "/api/lua-open", "/api/steam-restart"):
             try:
                 if p == "/api/steam-restart":
@@ -1417,6 +2139,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": str(error)}, 400)
             except OSError as error:
                 return self._json({"error": "无法读写配置文件：%s" % error}, 500)
+
+        if p == "/api/client-cleanup":
+            try:
+                ok, steps, plan = apply_cleanup(bool(b.get("keep_lua", True)))
+            except (ValueError, OSError) as error:
+                return self._json({"error": str(error)}, 400)
+            return self._json({"ok": ok, "steps": steps, "plan": plan,
+                               "kernel": kernel_state()})
+
+        if p == "/api/workshop-open":
+            ok, msg = open_workshop_item(b.get("appid"), b.get("id"))
+            return self._json({"ok": ok, "msg": msg})
 
         return self._json({"error": "not found"}, 404)
 

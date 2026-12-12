@@ -15,7 +15,7 @@ function uGo(page,{focus=true}={}){
   document.querySelectorAll('.u-nav button').forEach(b=>b.dataset.action==='page-'+page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('uCrumb').textContent=pages[page][1];
   if(page==='lib'&&u.shown===0)unifiedRenderList();if(page==='settings'){paintEnvironment();paintClientSettings();}
-  if(changed)$('main').scrollTop=page==='lib'?u.libScroll:0;syncRail({anchor:false});
+  if(changed)$('main').scrollTop=page==='lib'?u.libScroll:0;
   if(focus){const node=$(pages[page][0]).querySelector('h1');node.tabIndex=-1;node.focus({preventScroll:true});}
 }
 function rowsForLibrary(){
@@ -89,9 +89,9 @@ function runCandidateSearch(form){
   setTimeout(()=>{if(u.search!==s)return;s.rows=validatedCandidates(searchCatalog(request.query),request);s.loading=false;if(model.dialog?.kind==='add-games'){const restore=document.activeElement?.id==='searchGame'?'query':null;paintSearchModal({restore});}},160);
 }
 function bindUnified(){
-  seedUnified();bindUnifiedInteractions();bindUnifiedManagers();const reset=()=>{u.libScroll=0;unifiedRenderList({reset:true});$('main').scrollTop=0;syncRail({anchor:false});};
+  seedUnified();bindUnifiedInteractions();bindUnifiedManagers();const reset=()=>{u.libScroll=0;unifiedRenderList({reset:true});$('main').scrollTop=0;};
   $('librarySearch').addEventListener('input',reset);$('uFilter').addEventListener('change',reset);$('uSort').addEventListener('change',reset);
-  $('main').addEventListener('scroll',()=>{if(u.page!=='lib'||$('dialog').open)return;const node=$('main');if(performance.now()>ux.guard)syncRail();if(node.scrollHeight-node.scrollTop-node.clientHeight<110)appendLibrary();},{passive:true});
+  $('main').addEventListener('scroll',()=>{if(u.page!=='lib'||$('dialog').open)return;const node=$('main');if(node.scrollHeight-node.scrollTop-node.clientHeight<110)appendLibrary();},{passive:true});
   $('librarySearch').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){const first=$('gameList').querySelector('button');if(first){e.preventDefault();first.focus();}}});
   $('gameList').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;let all=[...$('gameList').querySelectorAll('[data-game]')];const i=all.indexOf(document.activeElement);if(i<0)return;const cols=getComputedStyle($('gameList')).gridTemplateColumns.split(/\s+/).length||1;const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols};e.preventDefault();if(i+delta[e.key]>=all.length){appendLibrary();all=[...$('gameList').querySelectorAll('[data-game]')];}all[e.key==='Home'?0:e.key==='End'?all.length-1:Math.max(0,Math.min(all.length-1,i+delta[e.key]))]?.focus();});
   $('dialogBody').addEventListener('input',e=>{
@@ -129,7 +129,6 @@ function uAction(name,b){
   if(name==='confirm-client-change'){confirmClientChange();return true;}
   if(name==='back-game'){if(u.detailId)open('detail',{id:u.detailId});return true;}
   if(name==='detail-done'){refreshGameCards();if(u.detailId)open('detail',{id:u.detailId});else $('dialog').close();return true;}
-  if(name==='pin-rail'){toggleRailPin();return true;}
   if(name==='detect-steam'||name==='kernel'){if(name==='detect-steam')model.steam=true;else model.kernel=true;event('ok','环境',name==='kernel'?'示例内核就绪。':'检测到示例 Steam 路径。');renderSetup();paintEnvironment();paintClientSettings();$('uEnvironment').querySelector('button')?.focus();return true;}
   return false;
 }

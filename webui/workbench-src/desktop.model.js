@@ -29,7 +29,7 @@ function sourceUrl(template,id){
   try{const u=new URL(template.replaceAll('{appid}',encodeURIComponent(String(id))));return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
 }
 function validSources(sources){return Array.isArray(sources)&&sources.length===2&&sources.every(x=>typeof x?.name==='string'&&x.name.trim()&&x.name.length<=32&&sourceUrl(x.url,'1145350'));}
-function previewDefaultTheme(){return document.documentElement.classList?.contains('shelf-layout')?'dark':'system';}
+function previewDefaultTheme(){return 'system';}
 function readPreferences(){try{const p=JSON.parse(localStorage.getItem('steam-unlock.preview.preferences.v1'));return {theme:['system','dark','light'].includes(p?.theme)?p.theme:previewDefaultTheme(),sources:validSources(p?.sources)?p.sources:defaultSources};}catch{return {theme:previewDefaultTheme(),sources:defaultSources};}}
 const preferences=readPreferences();
 function selectEvents(query='',level='all'){

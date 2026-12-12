@@ -24,15 +24,15 @@ dialog{padding:0;margin:auto;width:min(520px,calc(100% - 24px));max-height:calc(
 .source-links{display:flex;align-items:center;gap:5px 8px;flex-wrap:wrap;color:var(--muted);font-size:11px}.source-links>a,.text-link{display:inline-flex;align-items:center;gap:3px;color:var(--accent);font-weight:600;white-space:nowrap}.source-links>a:hover,.text-link:hover{text-decoration:underline;text-underline-offset:3px}.source-links .svg,.text-link .svg{width:12px;height:12px}.flow-row.lua-row>.source-links{grid-column:2/-1;border-top:1px solid var(--line);padding-top:6px}.source-box{border:1px solid var(--line);border-radius:5px;padding:8px}.source-box p{margin-top:5px;font-size:11px}.source-fields{display:grid;grid-template-columns:minmax(90px,1fr) minmax(185px,2fr);gap:5px}.source-fields label{display:block;font-size:11px;color:var(--muted)}.source-fields input{margin-top:3px;font-size:11px}.settings-form{display:grid;gap:9px}.setting-row select{min-width:105px}.settings-label{font-size:12px;color:var(--ink)}.inline-error{color:var(--red)!important}.about-head{display:flex;align-items:center;gap:10px}.about-head .mark{width:43px;height:43px}.about-head h3{font-size:20px;line-height:1.15}.about-head p{margin-top:3px}.about-meta{border-block:1px solid var(--line);padding-block:5px}.about-meta div{display:grid;grid-template-columns:74px minmax(0,1fr);gap:5px;padding:4px 0}.about-meta dt{color:var(--muted)}.about-meta dd{overflow-wrap:anywhere}.shortcut-list{display:flex;gap:6px 12px;flex-wrap:wrap;color:var(--muted);font-size:11px}.file-pick{font:inherit;color:var(--muted);font-size:11px;max-width:100%}.file-pick::file-selector-button{font:inherit;background:var(--well);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:4px 7px;margin-right:7px;cursor:pointer}.dialog-actions .text-link{margin-right:auto}.global-search input:focus-visible,.log-search input:focus-visible{outline:none}
 @media(max-width:640px){.tray .icon-button{width:25px}.tray .icon-button .svg{width:15px;height:15px}.source-fields{grid-template-columns:minmax(65px,1fr) minmax(0,2fr)}.console .table th:nth-child(1){width:61px}.console .table th:nth-child(2){width:43px}.console .table th:nth-child(3){width:89px}.console .table td,.console .table th{padding-inline:4px}.log-toolbar{gap:4px}.log-toolbar .flat{padding-inline:3px}}
 
-/* Horizontal workbench design tokens. Colors are intentionally neutral except the orange accent family. */
+/* Horizontal workbench design tokens. Neutrals carry a slight violet bias; the accent family is #9B8AE8. */
 :root{
   color-scheme:dark;
-  --ui-bg:#171819;--ui-panel:#1d1e20;--ui-raised:#242628;--ui-input:#141516;
-  --ui-hover:#292b2d;--ui-selected:#303234;--ui-pressed:#353739;
-  --ui-border:#303234;--ui-border-strong:#484b4d;--ui-divider:#292b2d;
-  --ui-text:#eff0f1;--ui-muted:#b4b7bb;--ui-subtle:#92969b;--ui-disabled:#74787c;
-  --ui-accent:#ff9b63;--ui-accent-hover:#ffad80;--ui-accent-pressed:#eb8650;--ui-accent-text:#251910;--ui-accent-tint:#362720;
-  --ui-neutral-focus:#d2d6da;
+  --ui-bg:#17171b;--ui-panel:#1d1d22;--ui-raised:#25252b;--ui-input:#141417;
+  --ui-hover:#2a2a31;--ui-selected:#30303a;--ui-pressed:#373742;
+  --ui-border:#30303a;--ui-border-strong:#494955;--ui-divider:#2a2a31;
+  --ui-text:#f0f0f4;--ui-muted:#b6b6c0;--ui-subtle:#9596a1;--ui-disabled:#767783;
+  --ui-accent:#9b8ae8;--ui-accent-hover:#aea0ee;--ui-accent-pressed:#8676d6;--ui-accent-text:#1b1730;--ui-accent-tint:#2c2942;
+  --ui-neutral-focus:#d4d6dc;
   --ui-radius:6px;--ui-radius-lg:8px;--ui-border-width:1px;
   --ui-space-1:4px;--ui-space-2:8px;--ui-space-3:12px;--ui-space-4:16px;--ui-space-5:20px;--ui-space-6:24px;
   --ui-font:13px;--ui-font-small:11px;--ui-font-label:12px;--ui-font-section:13px;--ui-font-title:24px;
@@ -42,12 +42,12 @@ dialog{padding:0;margin:auto;width:min(520px,calc(100% - 24px));max-height:calc(
 }
 :root[data-theme=light]{
   color-scheme:light;
-  --ui-bg:#f3f4f4;--ui-panel:#f9f9f9;--ui-raised:#fff;--ui-input:#fff;
-  --ui-hover:#ebedee;--ui-selected:#e1e4e6;--ui-pressed:#d9dcdf;
-  --ui-border:#d9dcdf;--ui-border-strong:#bfc4c8;--ui-divider:#e1e3e5;
-  --ui-text:#212325;--ui-muted:#51565c;--ui-subtle:#656b71;--ui-disabled:#747a80;
-  --ui-accent:#9c441f;--ui-accent-hover:#873919;--ui-accent-pressed:#763216;--ui-accent-text:#fff;--ui-accent-tint:#f4e2d8;
-  --ui-neutral-focus:#454a50;
+  --ui-bg:#f4f4f7;--ui-panel:#fafafc;--ui-raised:#fff;--ui-input:#fff;
+  --ui-hover:#ecedf1;--ui-selected:#e2e2ea;--ui-pressed:#dadbe4;
+  --ui-border:#dadbe2;--ui-border-strong:#bfc0cc;--ui-divider:#e3e4ea;
+  --ui-text:#22232a;--ui-muted:#53555f;--ui-subtle:#676974;--ui-disabled:#777983;
+  --ui-accent:#6a56cc;--ui-accent-hover:#5b47bd;--ui-accent-pressed:#4e3ca8;--ui-accent-text:#fff;--ui-accent-tint:#eae6fa;
+  --ui-neutral-focus:#454852;
 }
 
 /* Neutral shelf workbench. Native dialogs, inputs, selects and buttons; no UI framework runtime. */
@@ -70,20 +70,20 @@ dialog{padding:0;margin:auto;width:min(520px,calc(100% - 24px));max-height:calc(
 .unified-layout .maintenance-title p{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.unified-layout .maintenance-title p span{margin:0 2px}.unified-layout .maintenance .back-config{display:inline-flex;margin:0;min-height:20px;padding-inline:2px}
 
 /* One workspace shell shared by library, add, detail, tools, and settings. */
-.u-app{height:100%;height:100dvh;display:grid;grid-template:45px minmax(0,1fr)/160px minmax(0,1fr);min-width:0;background:var(--ui-bg)}.u-rail{grid-area:1/1/3/2;background:var(--ui-panel);border-right:1px solid var(--ui-border);display:flex;flex-direction:column;padding:0 7px 8px;min-width:0}.u-brand{display:flex;align-items:center;height:45px;gap:7px;padding:0 6px;white-space:nowrap;color:var(--ui-text);font-weight:650}.u-brand>span{color:var(--ui-muted)}.u-nav{display:grid;gap:4px;padding-top:8px}.u-nav button,.u-about{display:flex;align-items:center;gap:8px;min-height:35px;padding:0 7px;border:1px solid transparent;border-radius:var(--ui-radius);text-align:left;color:var(--ui-muted);white-space:nowrap}.u-nav button:hover,.u-about:hover{background:var(--ui-hover);color:var(--ui-text)}.u-nav button[aria-current=page]{background:var(--ui-selected);border-color:var(--ui-border);color:var(--ui-text);font-weight:600}.u-nav button[aria-current=page]>span:first-child{color:var(--ui-accent)}.u-nav small{margin-left:auto;font-size:10px;color:var(--ui-subtle)}.u-about{margin-top:auto}.u-top{grid-area:1/2;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--ui-panel);border-bottom:1px solid var(--ui-border);min-width:0}#uCrumb{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--ui-muted);font-size:12px}.u-quick{display:flex;align-items:center;gap:6px;padding:3px 7px;min-height:29px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-input);color:var(--ui-muted);font-size:11px;white-space:nowrap}.u-quick:hover{border-color:var(--ui-border-strong);color:var(--ui-text)}.u-top .u-log-button{min-height:29px;font-size:11px}.u-stage{grid-area:2/2;min-height:0;min-width:0;display:flex;flex-direction:column}.u-stage .setup-strip{border-bottom:1px solid var(--ui-border);flex:none}.u-stage .main{flex:1;min-height:0}.u-page{width:min(100%,1240px);margin:0 auto;padding:16px 16px 10px}.u-head{margin-bottom:13px}.u-head h1{font-size:24px;line-height:1.2;font-weight:650}.u-head p{font-size:12px;color:var(--ui-muted);margin:3px 0 0}.u-head-row{display:flex;align-items:center;justify-content:space-between;gap:6px}.u-lib-tools{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}.u-lib-tools .search-field{flex:1;min-width:105px;max-width:380px}.u-lib-tools select{height:30px;font-size:11px}.u-view{display:flex;gap:1px;padding:1px;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius);margin-left:auto}.u-view .icon-button{width:27px;min-height:26px}.u-view .icon-button[aria-pressed=true]{background:var(--ui-selected);color:var(--ui-text)}.u-game-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,171px),1fr));gap:8px}.u-game{display:block;text-align:left;min-width:0;width:100%;padding:0;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);overflow:hidden;color:var(--ui-text)}.u-game:hover{background:var(--ui-hover);border-color:var(--ui-border-strong)}.u-game[aria-current=true]{border-color:var(--ui-border-strong);background:var(--ui-selected)}.u-preview-art{display:block;height:78px;overflow:hidden;background:var(--ui-raised)}.u-preview-art svg{width:100%;height:100%;display:block}.u-game-info{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:4px;padding:5px 6px}.u-game-info>span:first-child{min-width:0}.u-game-info b,.u-game-info small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u-game-info b{font-size:12px;font-weight:630}.u-game-info small{font-size:10.5px;color:var(--ui-subtle)}.u-game-state{color:var(--ui-muted);flex:none}.u-game-state.attention{color:var(--ui-accent)}.u-game-state .svg{width:14px;height:14px}.u-game-list.is-list{grid-template-columns:1fr;gap:0}.is-list .u-game{display:flex;align-items:center;gap:7px;padding:4px 5px;border-width:0 0 1px;border-radius:0;background:transparent}.is-list .u-game:hover{background:var(--ui-hover)}.is-list .u-game[aria-current=true]{background:var(--ui-selected)}.is-list .u-preview-art{width:52px;height:30px;flex:none;border-radius:var(--ui-radius)}.is-list .u-game-info{flex:1}.u-library-foot{display:flex;justify-content:space-between;align-items:center;min-height:33px;margin-top:6px;color:var(--ui-muted);font-size:11px}.u-library-foot>div{display:flex;align-items:center;gap:5px}.u-library-foot .icon-button{min-height:26px;width:26px}.u-empty{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:15px 8px;border-block:1px solid var(--ui-border);color:var(--ui-muted);font-size:12px}.u-empty strong{color:var(--ui-text)}.u-empty .btn{margin-left:auto}.u-search-form{display:flex;gap:6px;max-width:740px}.u-search-form .search-field{flex:1;min-width:0;background:var(--ui-input)}.u-home-foot{margin-top:10px;padding-top:7px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--ui-muted);font-size:11px;border-top:1px solid var(--ui-border)}.u-home-foot .flat{min-height:23px;color:var(--ui-text)}.u-result-area{margin-top:12px;max-width:740px}.u-result-line,.u-tool-rows>div{display:flex;align-items:center;min-width:0;gap:8px;padding:7px 4px;border-bottom:1px solid var(--ui-border)}.u-result-line>span,.u-tool-rows>div>div{flex:1;min-width:0}.u-result-line b,.u-result-line small,.u-tool-rows b,.u-tool-rows small{display:block}.u-result-line small,.u-tool-rows small{color:var(--ui-subtle);font-size:11px}.u-tool-rows>div>.svg,.u-tool-rows>div>span:first-child{color:var(--ui-muted)}.u-env-note,.u-compare-banner{display:flex;align-items:center;gap:7px;padding:7px;border:1px solid var(--ui-border);background:var(--ui-panel);border-radius:var(--ui-radius);color:var(--ui-muted);font-size:12px;margin:6px 0}.u-env-note .btn{margin-left:auto}.u-note-warn{border-left:2px solid var(--ui-accent)}.u-back{padding:0 4px!important;height:25px;min-height:25px;color:var(--ui-muted);margin-bottom:6px}.u-detail-head{display:flex;align-items:center;gap:10px;padding:3px 0 10px;border-bottom:1px solid var(--ui-border)}.u-detail-cover{overflow:hidden;flex:0 0 118px;height:55px;border-radius:var(--ui-radius);background:var(--ui-raised)}.u-detail-cover svg{width:100%;height:100%;display:block}.u-detail-head h2{font-size:24px;font-weight:650;line-height:1.2}.u-detail-meta{display:flex;gap:4px 8px;flex-wrap:wrap;color:var(--ui-muted);font-size:11px;margin-top:4px}.u-detail-meta .attention{color:var(--ui-accent)}.u-page .maintenance-row{grid-template-columns:minmax(90px,1fr) minmax(120px,2fr) auto;min-height:62px;padding:6px 0}.u-page .maintenance-rows .row-actions{margin-left:0}.u-stage .dock{height:clamp(145px,25vh,230px)}.u-stage .dock .table{min-width:0}.u-stage .dock .log-search{flex:0 1 190px}.u-stage .status-bar{height:26px}.u-stage .dock-head strong{white-space:nowrap}.u-stage .log-toolbar .flat{white-space:nowrap}.u-busy .svg{animation:ui-spin .9s linear infinite}.u-dialog-warn{color:var(--ui-accent)}
+.u-app{height:100%;height:100dvh;display:grid;grid-template:45px minmax(0,1fr)/160px minmax(0,1fr);min-width:0;background:var(--ui-bg)}.u-rail{grid-area:1/1/3/2;background:var(--ui-panel);border-right:1px solid var(--ui-border);display:flex;flex-direction:column;padding:0 7px 8px;min-width:0}.u-brand{display:flex;align-items:center;height:45px;gap:7px;padding:0 6px;white-space:nowrap;color:var(--ui-text);font-weight:650}.u-brand>span{color:var(--ui-muted)}.u-nav{display:grid;gap:4px;padding-top:8px}.u-nav button{display:flex;align-items:center;gap:8px;min-height:35px;padding:0 7px;border:1px solid transparent;border-radius:var(--ui-radius);text-align:left;color:var(--ui-muted);white-space:nowrap}.u-nav button:hover{background:var(--ui-hover);color:var(--ui-text)}.u-nav button[aria-current=page]{background:var(--ui-selected);border-color:var(--ui-border);color:var(--ui-text);font-weight:600}.u-nav button[aria-current=page]>span:first-child{color:var(--ui-accent)}.u-nav small{margin-left:auto;font-size:10px;color:var(--ui-subtle)}.u-top{grid-area:1/2;display:flex;align-items:center;gap:8px;padding:0 14px;background:var(--ui-panel);border-bottom:1px solid var(--ui-border);min-width:0}#uCrumb{flex:1;min-width:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:var(--ui-muted);font-size:12px}.u-quick{display:flex;align-items:center;gap:6px;padding:3px 7px;min-height:29px;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-input);color:var(--ui-muted);font-size:11px;white-space:nowrap}.u-quick:hover{border-color:var(--ui-border-strong);color:var(--ui-text)}.u-top .u-log-button{min-height:29px;font-size:11px}.u-stage{grid-area:2/2;min-height:0;min-width:0;display:flex;flex-direction:column}.u-stage .setup-strip{border-bottom:1px solid var(--ui-border);flex:none}.u-stage .main{flex:1;min-height:0}.u-page{width:min(100%,1240px);margin:0 auto;padding:16px 16px 10px}.u-head{margin-bottom:13px}.u-head h1{font-size:24px;line-height:1.2;font-weight:650}.u-head p{font-size:12px;color:var(--ui-muted);margin:3px 0 0}.u-head-row{display:flex;align-items:center;justify-content:space-between;gap:6px}.u-lib-tools{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}.u-lib-tools .search-field{flex:1;min-width:105px;max-width:380px}.u-lib-tools select{height:30px;font-size:11px}.u-view{display:flex;gap:1px;padding:1px;background:var(--ui-panel);border:1px solid var(--ui-border);border-radius:var(--ui-radius);margin-left:auto}.u-view .icon-button{width:27px;min-height:26px}.u-view .icon-button[aria-pressed=true]{background:var(--ui-selected);color:var(--ui-text)}.u-game-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,171px),1fr));gap:8px}.u-game{display:block;text-align:left;min-width:0;width:100%;padding:0;border:1px solid var(--ui-border);border-radius:var(--ui-radius);background:var(--ui-panel);overflow:hidden;color:var(--ui-text)}.u-game:hover{background:var(--ui-hover);border-color:var(--ui-border-strong)}.u-game[aria-current=true]{border-color:var(--ui-border-strong);background:var(--ui-selected)}.u-preview-art{display:block;height:78px;overflow:hidden;background:var(--ui-raised)}.u-preview-art svg{width:100%;height:100%;display:block}.u-game-info{display:flex;align-items:center;justify-content:space-between;min-width:0;gap:4px;padding:5px 6px}.u-game-info>span:first-child{min-width:0}.u-game-info b,.u-game-info small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.u-game-info b{font-size:12px;font-weight:630}.u-game-info small{font-size:10.5px;color:var(--ui-subtle)}.u-game-state{color:var(--ui-muted);flex:none}.u-game-state.attention{color:var(--ui-accent)}.u-game-state .svg{width:14px;height:14px}.u-game-list.is-list{grid-template-columns:1fr;gap:0}.is-list .u-game{display:flex;align-items:center;gap:7px;padding:4px 5px;border-width:0 0 1px;border-radius:0;background:transparent}.is-list .u-game:hover{background:var(--ui-hover)}.is-list .u-game[aria-current=true]{background:var(--ui-selected)}.is-list .u-preview-art{width:52px;height:30px;flex:none;border-radius:var(--ui-radius)}.is-list .u-game-info{flex:1}.u-library-foot{display:flex;justify-content:space-between;align-items:center;min-height:33px;margin-top:6px;color:var(--ui-muted);font-size:11px}.u-library-foot>div{display:flex;align-items:center;gap:5px}.u-library-foot .icon-button{min-height:26px;width:26px}.u-empty{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:15px 8px;border-block:1px solid var(--ui-border);color:var(--ui-muted);font-size:12px}.u-empty strong{color:var(--ui-text)}.u-empty .btn{margin-left:auto}.u-search-form{display:flex;gap:6px;max-width:740px}.u-search-form .search-field{flex:1;min-width:0;background:var(--ui-input)}.u-home-foot{margin-top:10px;padding-top:7px;display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--ui-muted);font-size:11px;border-top:1px solid var(--ui-border)}.u-home-foot .flat{min-height:23px;color:var(--ui-text)}.u-result-area{margin-top:12px;max-width:740px}.u-result-line,.u-tool-rows>div{display:flex;align-items:center;min-width:0;gap:8px;padding:7px 4px;border-bottom:1px solid var(--ui-border)}.u-result-line>span,.u-tool-rows>div>div{flex:1;min-width:0}.u-result-line b,.u-result-line small,.u-tool-rows b,.u-tool-rows small{display:block}.u-result-line small,.u-tool-rows small{color:var(--ui-subtle);font-size:11px}.u-tool-rows>div>.svg,.u-tool-rows>div>span:first-child{color:var(--ui-muted)}.u-env-note,.u-compare-banner{display:flex;align-items:center;gap:7px;padding:7px;border:1px solid var(--ui-border);background:var(--ui-panel);border-radius:var(--ui-radius);color:var(--ui-muted);font-size:12px;margin:6px 0}.u-env-note .btn{margin-left:auto}.u-note-warn{border-left:2px solid var(--ui-accent)}.u-back{padding:0 4px!important;height:25px;min-height:25px;color:var(--ui-muted);margin-bottom:6px}.u-detail-head{display:flex;align-items:center;gap:10px;padding:3px 0 10px;border-bottom:1px solid var(--ui-border)}.u-detail-cover{overflow:hidden;flex:0 0 118px;height:55px;border-radius:var(--ui-radius);background:var(--ui-raised)}.u-detail-cover svg{width:100%;height:100%;display:block}.u-detail-head h2{font-size:24px;font-weight:650;line-height:1.2}.u-detail-meta{display:flex;gap:4px 8px;flex-wrap:wrap;color:var(--ui-muted);font-size:11px;margin-top:4px}.u-detail-meta .attention{color:var(--ui-accent)}.u-page .maintenance-row{grid-template-columns:minmax(90px,1fr) minmax(120px,2fr) auto;min-height:62px;padding:6px 0}.u-page .maintenance-rows .row-actions{margin-left:0}.u-stage .dock{height:clamp(145px,25vh,230px)}.u-stage .dock .table{min-width:0}.u-stage .dock .log-search{flex:0 1 190px}.u-stage .status-bar{height:26px}.u-stage .dock-head strong{white-space:nowrap}.u-stage .log-toolbar .flat{white-space:nowrap}.u-busy .svg{animation:ui-spin .9s linear infinite}.u-dialog-warn{color:var(--ui-accent)}
 @media(max-width:790px){.u-app{grid-template-columns:122px minmax(0,1fr)}.u-rail{padding-inline:4px}.u-brand{font-size:11px;padding-inline:3px}.u-page{padding-inline:9px}.u-game-list{grid-template-columns:repeat(auto-fill,minmax(min(100%,137px),1fr))}.u-page .maintenance-row{gap:5px}}
-@media(max-width:620px){.u-app{grid-template-columns:41px minmax(0,1fr)}.u-nav button,.u-about{justify-content:center;padding:0}.u-nav-text,.u-nav small,.u-brand b:not(:first-child){display:none}.u-brand{justify-content:center}.u-top{padding-inline:6px}.u-top .u-quick kbd{display:none}.u-page .maintenance-row{grid-template-columns:75px minmax(0,1fr);gap:2px 4px}.u-page .row-actions{grid-column:2;justify-content:start}.u-stage .setup-strip{gap:2px 5px}.u-head{margin-bottom:7px}.u-stage .dock .log-search{flex-basis:115px}.u-lib-tools .u-view{margin-left:0}}
+@media(max-width:620px){.u-app{grid-template-columns:41px minmax(0,1fr)}.u-nav button{justify-content:center;padding:0}.u-nav-text,.u-nav small,.u-brand b:not(:first-child){display:none}.u-brand{justify-content:center}.u-top{padding-inline:6px}.u-top .u-quick kbd{display:none}.u-page .maintenance-row{grid-template-columns:75px minmax(0,1fr);gap:2px 4px}.u-page .row-actions{grid-column:2;justify-content:start}.u-stage .setup-strip{gap:2px 5px}.u-head{margin-bottom:7px}.u-stage .dock .log-search{flex-basis:115px}.u-lib-tools .u-view{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.u-busy .svg{animation:none}}
 .u-placeholder{width:100%;height:100%;display:flex;align-items:center;justify-content:center;gap:6px;color:var(--ui-subtle);font-size:11px;background:var(--ui-raised)}.u-placeholder .svg{width:17px;height:17px}.is-list .u-placeholder>span{display:none}.u-detail-head h2:focus,.u-head h1:focus{outline:none}.unified-layout .u-head h1,.unified-layout .u-detail-head h2{font-size:var(--ui-font-title)}.unified-layout .u-page .maintenance-row{grid-template-columns:minmax(115px,.72fr) minmax(140px,2fr) minmax(145px,auto)}
 @media(max-width:620px){.unified-layout .u-page .maintenance-row{grid-template-columns:76px minmax(0,1fr)}}
 /* The modal is a single surface, including the selected game's shared controls. */
 .unified-layout #dialog[data-kind=detail]{width:min(780px,calc(100% - 30px))}.unified-layout #dialog[data-kind=add-games]{width:min(560px,calc(100% - 24px))}.unified-layout #dialog .maintenance{padding:0}.unified-layout #dialog .maintenance-row{grid-template-columns:minmax(108px,.7fr) minmax(125px,1.75fr) auto;min-height:57px;gap:6px}.unified-layout #dialog .u-detail-head{padding-top:0}.unified-layout .u-sub-back{width:max-content;height:23px;min-height:23px;padding-inline:3px;color:var(--ui-muted);font-size:11px}.unified-layout #globalSearch{max-width:none}.u-source-caption{font-size:11px;color:var(--ui-muted);margin:4px 0}.u-candidates{max-height:min(255px,30vh);overflow:auto;border:1px solid var(--ui-border);border-radius:var(--ui-radius)}.u-candidate{display:flex;align-items:center;gap:8px;text-align:left;padding:6px 8px;width:100%;min-height:39px;border-bottom:1px solid var(--ui-divider)}.u-candidate:last-child{border-bottom:0}.u-candidate:hover{background:var(--ui-hover)}.u-candidate[aria-pressed=true]{background:var(--ui-selected);box-shadow:inset 2px 0 var(--ui-accent)}.u-candidate b,.u-candidate small{display:block}.u-candidate small{font-size:11px;color:var(--ui-muted)}.u-candidate svg{color:var(--ui-muted)}.u-candidate[aria-pressed=true] svg{color:var(--ui-accent)}.u-candidate:focus-visible{outline-offset:-2px!important}.unified-layout #uMore{color:var(--ui-muted);min-height:24px}.unified-layout .u-library-foot{border-top:1px solid var(--ui-divider);margin-top:8px}.unified-layout #dialogBody{min-height:0;overflow:auto}.unified-layout #dialog[open]{display:flex;flex-direction:column}.unified-layout #dialog .dialog-head{flex:none}.unified-layout .u-dialog-footer{padding-top:6px;border-top:1px solid var(--ui-border)}
 @media(max-width:620px){.unified-layout #dialog[data-kind=detail]{width:calc(100% - 20px)}.unified-layout #dialog .maintenance-row{grid-template-columns:80px minmax(0,1fr)}.unified-layout #dialog .row-actions{grid-column:2;justify-content:start}.unified-layout #dialog .u-detail-cover{flex-basis:88px;height:43px}}
-/* App chrome responds to context without moving content on hover. */
-.u-app{--u-rail-wide:160px;--u-rail-narrow:43px;grid-template-columns:var(--u-rail-wide) minmax(0,1fr);isolation:isolate}.u-app[data-compact-rail=true]{grid-template-columns:var(--u-rail-narrow) minmax(0,1fr)}.u-rail{position:relative;padding:0;border:0;z-index:3}.u-rail-surface{position:absolute;inset:0 auto 0 0;width:var(--u-rail-wide);display:flex;flex-direction:column;gap:0;overflow:hidden;padding:0 6px 5px;background:var(--ui-panel);border-right:1px solid var(--ui-border)}.u-app[data-compact-rail=true] .u-rail-surface{width:var(--u-rail-narrow);padding-inline:5px}.u-app[data-compact-rail=true] .u-rail-surface:is(:hover,:focus-within){width:var(--u-rail-wide);border-right-color:var(--ui-border-strong);box-shadow:5px 0 18px #0004}.u-rail-surface .u-brand,.u-rail-surface :is(.u-nav button,.u-about,.u-pin){justify-content:flex-start;flex:none;gap:8px;padding-inline:7px}.u-rail-surface .u-brand>b,.u-rail-surface .u-nav-text,.u-rail-surface .u-nav small{display:block;white-space:nowrap}.u-rail-surface [data-icon]{width:16px;flex:none}.u-rail-surface .u-brand{padding-left:7px}.u-rail-surface .u-nav-text{white-space:nowrap}.u-app[data-compact-rail=true] .u-rail-surface:not(:hover):not(:focus-within) :is(.u-nav-text,.u-brand>b,.u-nav small){opacity:0;visibility:hidden}.u-rail-surface .u-about{margin-top:auto}.u-pin{display:flex;align-items:center;text-align:left;min-height:32px;margin-top:3px;color:var(--ui-muted);border-radius:var(--ui-radius)}.u-pin:hover,.u-pin[aria-pressed=true]{background:var(--ui-hover);color:var(--ui-text)}.u-rail-surface .u-nav button:active,.u-pin:active{background:var(--ui-pressed)}
+/* The rail stays collapsed; it only expands while the pointer is over it, so content never shifts. */
+.u-app{--u-rail-wide:160px;--u-rail-narrow:43px;grid-template-columns:var(--u-rail-narrow) minmax(0,1fr);isolation:isolate}.u-rail{position:relative;padding:0;border:0;z-index:3}.u-rail-surface{position:absolute;inset:0 auto 0 0;width:var(--u-rail-narrow);display:flex;flex-direction:column;gap:0;overflow:hidden;padding:0 5px 5px;background:var(--ui-panel);border-right:1px solid var(--ui-border)}.u-rail-surface:hover{width:var(--u-rail-wide);padding-inline:6px;border-right-color:var(--ui-border-strong);box-shadow:5px 0 18px #0004}.u-rail-surface .u-brand,.u-rail-surface .u-nav button{justify-content:flex-start;flex:none;gap:8px;padding-inline:7px}.u-rail-surface .u-brand>b,.u-rail-surface .u-nav-text,.u-rail-surface .u-nav small{display:block;white-space:nowrap}.u-rail-surface [data-icon]{width:16px;flex:none}.u-rail-surface .u-brand{padding-left:7px}.u-rail-surface .u-nav-text{white-space:nowrap}.u-rail-surface:not(:hover) :is(.u-nav-text,.u-brand>b,.u-nav small){opacity:0;visibility:hidden}.u-rail-surface .u-nav button:active{background:var(--ui-pressed)}
 .unified-layout .u-stage .dock{height:var(--u-dock-height,clamp(138px,24vh,235px));flex:none}.u-dock-grip{height:7px;flex:none;cursor:ns-resize;touch-action:none;border-top:1px solid var(--ui-border);display:flex;align-items:center;justify-content:center;background:var(--ui-panel)}.u-dock-grip:before{content:"";width:30px;border-top:2px solid var(--ui-border-strong);border-radius:3px}.u-dock-grip:is(:hover,[data-dragging=true]){background:var(--ui-hover)}.u-dock-grip:is(:hover,:focus-visible,[data-dragging=true]):before{border-color:var(--ui-muted)}.u-dock-grip:focus-visible{outline-offset:-2px!important}.u-app[data-resizing=true]{cursor:ns-resize;user-select:none}.u-app[data-resizing=true] *{cursor:ns-resize!important}.unified-layout .u-game[data-drop-target=true]{outline:1px solid var(--ui-accent);outline-offset:-1px;border-color:var(--ui-accent);background:var(--ui-selected)}.unified-layout .u-game[data-drop-target=true] .u-game-info small{color:var(--ui-accent)}.u-log-button[data-running=true] .svg{color:var(--ui-accent)}.u-log-button .u-live-dot{width:6px;height:6px;background:var(--ui-accent);border-radius:50%}.unified-layout #uTheme{min-width:96px}.unified-layout #dialog::backdrop{background:#08090c8c}
 @media(max-width:790px){.u-app{--u-rail-wide:132px}}
-@media(max-width:620px){.u-app{--u-rail-wide:132px;--u-rail-narrow:41px;grid-template-columns:var(--u-rail-narrow) minmax(0,1fr)}.u-rail-surface{width:var(--u-rail-narrow);padding-inline:4px}.u-rail-surface:is(:hover,:focus-within){width:var(--u-rail-wide);border-color:var(--ui-border-strong)}.u-rail-surface:not(:hover):not(:focus-within) :is(.u-nav-text,.u-brand>b,.u-nav small){opacity:0;visibility:hidden}.u-rail-surface .u-pin{display:none}}
+@media(max-width:620px){.u-app{--u-rail-wide:132px;--u-rail-narrow:41px;grid-template-columns:var(--u-rail-narrow) minmax(0,1fr)}.u-rail-surface{padding-inline:4px}.u-rail-surface:hover{padding-inline:6px}}
 @media(prefers-reduced-motion:no-preference){.u-rail-surface{transition:width 145ms cubic-bezier(.2,.65,.25,1),box-shadow 145ms ease}.u-rail-surface :is(.u-nav-text,.u-brand>b){transition:opacity 105ms ease}.unified-layout .u-game{transition:background-color var(--ui-motion),border-color var(--ui-motion),box-shadow var(--ui-motion)}.unified-layout .u-game:active{transform:scale(.991)}.unified-layout #dialog[open]{animation:u-open 140ms ease-out}.unified-layout #dialog[open]::backdrop{animation:u-shade 140ms ease-out}@keyframes u-open{from{transform:translateY(5px) scale(.995);opacity:.55}to{transform:none;opacity:1}}@keyframes u-shade{from{opacity:0}to{opacity:1}}}
 /* Filters stay attached to the library while it scrolls; headings are focus targets, not controls. */
 .unified-layout .u-lib-tools{position:sticky;top:0;z-index:2;background:var(--ui-bg);margin-top:-3px;margin-bottom:7px;padding-block:3px 6px;border-bottom:1px solid var(--ui-divider)}.unified-layout .u-head h1:focus{outline:none}
@@ -91,14 +91,14 @@ dialog{padding:0;margin:auto;width:min(520px,calc(100% - 24px));max-height:calc(
 @media(max-width:620px){.u-manager-row{grid-template-columns:40px minmax(0,1fr) auto;gap:4px}.u-entry-thumb{width:39px;height:30px}.u-manager-row .btn{font-size:11px;padding-inline:4px}.unified-layout #uManagerBody{gap:6px;padding:8px}.u-manager-footer p{flex:1 0 70%}}
 .unified-layout .u-client-settings{padding-top:12px;margin-top:10px;border-top:1px solid var(--ui-border)}.unified-layout .u-client-settings h2{font-size:var(--ui-font-section);font-weight:650;margin-bottom:4px}.unified-layout .u-client-settings .u-client-note{padding:0 4px 3px}.unified-layout .u-client-settings+.u-tool-rows{margin-top:8px}.unified-layout .u-keep-lua{display:flex;align-items:center;gap:6px;font-weight:600}.unified-layout .u-keep-lua input{height:15px;width:15px}
 
-.u-preview-art img,.u-detail-cover img{width:100%;height:100%;object-fit:cover;display:block}.u-preview-art>.svg,.u-detail-cover>.svg{margin:auto;position:relative;top:calc(50% - 8px);color:var(--ui-muted)}</style></head>
+.u-preview-art img,.u-detail-cover img,.u-entry-thumb img{width:100%;height:100%;object-fit:cover;display:block}.u-preview-art>.svg,.u-detail-cover>.svg{margin:auto;position:relative;top:calc(50% - 8px);color:var(--ui-muted)}.u-live-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 3px;border-bottom:1px solid var(--ui-divider)}.u-live-row:last-child{border-bottom:0}.u-live-actions{display:flex;gap:4px;flex:none}.u-live-actions .btn{white-space:nowrap;min-height:26px}.u-live-progress{height:4px;margin:6px 0;border-radius:2px;background:var(--ui-raised);overflow:hidden}.u-live-progress>i{display:block;height:100%;background:var(--ui-accent)}.u-live-steps{margin:0;padding-left:18px;font-size:12px;color:var(--ui-muted);display:grid;gap:2px}.u-key-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.u-key-row .input-text{flex:1;min-width:220px}</style><script>(function(){try{var p=JSON.parse(localStorage.getItem('steam-unlock.preview.preferences.v1')),t=p&&p.theme;document.documentElement.dataset.theme=t==='dark'||t==='light'?t:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');}catch(e){}})();</script></head>
 <body><div class="u-app" id="app">
-<aside class="u-rail" aria-label="侧栏"><div class="u-rail-surface" id="uRail"><div class="u-brand"><span data-icon="gamepad"></span><b>Steam Unlock</b></div><nav aria-label="主导航" class="u-nav"><button type="button" data-action="quick-add" aria-label="添加游戏"><span data-icon="plus"></span><span class="u-nav-text">添加游戏</span></button><button type="button" data-action="page-lib" aria-label="游戏库"><span data-icon="grid"></span><span class="u-nav-text">游戏库</span><small id="uNavCount"></small></button><button type="button" data-action="page-tools" aria-label="工具"><span data-icon="box"></span><span class="u-nav-text">工具</span></button><button type="button" data-action="page-settings" aria-label="设置"><span data-icon="settings"></span><span class="u-nav-text">设置</span></button></nav><button class="u-about" type="button" data-action="about" aria-label="关于"><span data-icon="info"></span><span class="u-nav-text">关于</span></button><button class="u-pin" id="uPin" type="button" data-action="pin-rail" aria-pressed="false" title="固定侧栏" aria-label="固定侧栏"><span data-icon="split"></span><span class="u-nav-text">固定侧栏</span></button></div></aside>
+<aside class="u-rail" aria-label="侧栏"><div class="u-rail-surface" id="uRail"><div class="u-brand"><span data-icon="gamepad"></span><b>Steam Unlock</b></div><nav aria-label="主导航" class="u-nav"><button type="button" data-action="quick-add" aria-label="添加游戏"><span data-icon="plus"></span><span class="u-nav-text">添加游戏</span></button><button type="button" data-action="page-lib" aria-label="游戏库"><span data-icon="grid"></span><span class="u-nav-text">游戏库</span><small id="uNavCount"></small></button><button type="button" data-action="page-tools" aria-label="工具"><span data-icon="box"></span><span class="u-nav-text">工具</span></button><button type="button" data-action="page-settings" aria-label="设置"><span data-icon="settings"></span><span class="u-nav-text">设置</span></button></nav></div></aside>
 <header class="u-top"><div id="uCrumb">工作台</div><button id="uQuick" type="button" class="u-quick" data-action="quick-add" aria-label="搜索添加游戏"><span data-icon="search"></span><span>搜索添加</span><kbd>Ctrl K</kbd></button><button id="monitor" class="btn u-log-button" type="button" aria-controls="dock" aria-expanded="false"><span data-icon="terminal"></span><span id="uTaskLabel">任务与日志</span></button></header>
 <div class="u-stage"><div class="setup-strip" id="setupStrip" aria-label="环境状态"></div><main class="main" id="main">
 <section class="u-page" id="uLibrary"><header class="u-head u-head-row"><div><h1>游戏库</h1><p id="uLibrarySummary"></p></div><button type="button" class="btn primary" data-action="quick-add"><span data-icon="plus"></span>添加游戏</button></header><div class="u-lib-tools"><label class="search-field"><span data-icon="search"></span><input id="librarySearch" type="search" aria-label="搜索已添加的游戏" placeholder="名称或 App ID" autocomplete="off"></label><select id="uFilter" aria-label="库内状态"><option value="all">全部状态</option><option value="review">待核对</option><option value="installed">已安装</option><option value="missing">未安装</option></select><select id="uSort" aria-label="排序"><option value="recent">最近更新</option><option value="name">按名称</option><option value="id">按 App ID</option></select><div class="u-view" role="group" aria-label="游戏库视图"><button class="icon-button" type="button" data-action="grid-view" aria-label="封面视图" data-icon="grid"></button><button class="icon-button" type="button" data-action="list-view" aria-label="紧凑列表" data-icon="list"></button></div></div><div id="gameList" class="u-game-list"></div><footer class="u-library-foot" id="uSentinel"><span id="uResults" aria-live="polite"></span><button class="flat" type="button" id="uMore" data-action="load-more" hidden>加载更多</button></footer></section>
-<section class="u-page" id="uTools" hidden><header class="u-head"><h1>工具</h1></header><div class="u-tool-rows"><div><span data-icon="import"></span><div><b>修改器下载</b><small>搜索和下载修改器</small></div><button class="btn" type="button" disabled title="修改器下载暂不可用">暂不可用</button></div><div><span data-icon="terminal"></span><div><b>任务与日志</b><small>查看运行结果、筛选记录或导出 TXT。</small></div><button class="btn" type="button" data-action="monitor">打开日志</button></div></div></section>
-<section class="u-page" id="uSettings" hidden><header class="u-head"><h1>设置</h1><p>配置 Steam 环境，或调整工作台外观。</p></header><div id="uEnvironment"></div><section class="u-client-settings" aria-labelledby="uClientSettingsTitle"><h2 id="uClientSettingsTitle">Steam 客户端</h2><div id="uClientState" class="u-client-note" aria-live="polite"></div><div class="u-tool-rows"><div><span data-icon="refresh"></span><div><b>回退到 2026 年 5 月版本</b><small>固定到 2026 年 5 月 22 日版本，并禁止 Steam 客户端自动更新。</small></div><button class="btn" type="button" data-action="client-downgrade">回退并冻结更新…</button></div><div><span data-icon="settings"></span><div><b>净化 Steam</b><small>解除 Unlock 内核注入并恢复客户端自动更新。可选择保留 Lua；此版本尚未接入。</small></div><button class="btn" type="button" data-action="client-cleanup" disabled>暂不可用</button></div></div></section><div class="u-tool-rows"><div><span data-icon="settings"></span><div><label for="uTheme"><b>界面主题</b></label><small>切换后立即应用。</small></div><select id="uTheme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div></div></section>
+<section class="u-page" id="uTools" hidden><header class="u-head"><h1>工具</h1></header><div class="u-tool-rows"><div><span data-icon="import"></span><div><b>修改器下载</b><small>搜索、下载并管理修改器，文件保存到程序目录的 trainers/。</small></div><button class="btn" type="button" data-action="open-trainer">打开…</button></div><div><span data-icon="terminal"></span><div><b>任务与日志</b><small>查看运行结果、筛选记录或导出 TXT。</small></div><button class="btn" type="button" data-action="monitor">打开日志</button></div></div></section>
+<section class="u-page" id="uSettings" hidden><header class="u-head"><h1>设置</h1><p>配置 Steam 环境，或调整工作台外观。</p></header><div id="uEnvironment"></div><section class="u-client-settings" aria-labelledby="uClientSettingsTitle"><h2 id="uClientSettingsTitle">Steam 客户端</h2><div id="uClientState" class="u-client-note" aria-live="polite"></div><div class="u-tool-rows"><div><span data-icon="refresh"></span><div><b>回退到 2026 年 5 月版本</b><small>固定到 2026 年 5 月 22 日版本，并禁止 Steam 客户端自动更新。</small></div><button class="btn" type="button" data-action="client-downgrade">回退并冻结更新…</button></div><div><span data-icon="settings"></span><div><b>净化 Steam</b><small>解除 Unlock 内核注入并恢复客户端自动更新。可选择保留 Lua。</small></div><button class="btn" type="button" data-action="client-cleanup">净化…</button></div><div><span data-icon="clock"></span><div><b>工坊 / 更新自动修补</b><small id="uWatchState">正在读取…</small></div><button class="btn" type="button" data-action="open-watch">查看…</button></div></div></section><div class="u-tool-rows"><div><span data-icon="settings"></span><div><label for="uTheme"><b>界面主题</b></label><small>切换后立即应用。</small></div><select id="uTheme"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></div></div></section>
 </main><div class="u-dock-grip" id="uDockGrip" role="separator" aria-label="调整日志面板高度" aria-orientation="horizontal" aria-valuemin="110" aria-valuemax="300" aria-valuenow="185" tabindex="0" hidden></div><section class="dock console" id="dock" aria-label="输出日志" hidden>
     <div class="dock-head"><span data-icon="terminal"></span><strong>输出日志</strong><span id="logCount" class="log-count" aria-live="polite"></span><button class="icon-button" id="closeDock" type="button" title="收起日志" aria-label="收起日志" data-icon="down"></button></div>
     <div class="log-toolbar" role="group" aria-label="日志操作">
@@ -108,7 +108,7 @@ dialog{padding:0;margin:auto;width:min(520px,calc(100% - 24px));max-height:calc(
       <button type="button" class="flat" data-action="export-log"><span data-icon="import"></span> 导出 TXT</button><button type="button" class="flat" data-action="clear-log" id="clearLog">清空</button>
     </div>
     <div class="dock-body log-output" id="dockBody" tabindex="0" aria-label="日志内容"></div>
-  </section><footer class="status-bar"><span class="environment"><i></i> 离线预览</span><span class="status-message" id="message" role="status" aria-live="polite"></span><button class="flat dock-toggle" id="openDock" type="button" aria-controls="dock" aria-expanded="false" title="切换日志 (Ctrl+J)"><span id="dockLabel">输出日志</span><span id="dockArrow" data-icon="up"></span></button></footer></div>
+  </section><footer class="status-bar"><span class="environment"><i></i> 本地工作台</span><span class="status-message" id="message" role="status" aria-live="polite"></span><button class="flat dock-toggle" id="openDock" type="button" aria-controls="dock" aria-expanded="false" title="切换日志 (Ctrl+J)"><span id="dockLabel">输出日志</span><span id="dockArrow" data-icon="up"></span></button></footer></div>
 </div><dialog id="dialog" aria-labelledby="dialogTitle"><header class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="icon-button" id="closeDialog" aria-label="关闭" data-icon="close"></button></header><div class="dialog-body" id="dialogBody"></div></dialog><dialog id="uManager" aria-labelledby="uManagerTitle"><header class="dialog-head"><div><h2 id="uManagerTitle"></h2><p id="uManagerContext"></p></div><button type="button" class="icon-button" id="uManagerClose" aria-label="关闭管理窗口" data-icon="close"></button></header><div class="dialog-body" id="uManagerBody"></div></dialog><script>
 'use strict';
 // Original low-data SVG illustrations for this preview, not Steam assets.
@@ -160,7 +160,7 @@ function sourceUrl(template,id){
   try{const u=new URL(template.replaceAll('{appid}',encodeURIComponent(String(id))));return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}
 }
 function validSources(sources){return Array.isArray(sources)&&sources.length===2&&sources.every(x=>typeof x?.name==='string'&&x.name.trim()&&x.name.length<=32&&sourceUrl(x.url,'1145350'));}
-function previewDefaultTheme(){return document.documentElement.classList?.contains('unified-layout')?'dark':'system';}
+function previewDefaultTheme(){return 'system';}
 function readPreferences(){try{const p=JSON.parse(localStorage.getItem('steam-unlock.preview.preferences.v1'));return {theme:['system','dark','light'].includes(p?.theme)?p.theme:previewDefaultTheme(),sources:validSources(p?.sources)?p.sources:defaultSources};}catch{return {theme:previewDefaultTheme(),sources:defaultSources};}}
 const preferences=readPreferences();
 function selectEvents(query='',level='all'){
@@ -248,10 +248,10 @@ function unifiedInspector(g){
   return `<article class="maintenance" aria-label="配置">
     <header class="u-detail-head"><span class="u-detail-cover" aria-hidden="true">${g.image?'<img src="'+esc(g.image)+'" alt="">':ico('gamepad')}</span><div><h2 id="gameTitle" tabindex="-1">${esc(g.name)}</h2><div class="u-detail-meta"><span class="mono">App ID ${g.id}</span><span>Steam ${g.installed?'已安装':'未安装'}</span>${attention?'<span class="attention">快照待核对</span>':''}</div></div></header>
     <div class="maintenance-rows">
-      <section class="maintenance-row snapshot-section"><div class="row-title"><span class="row-icon">${ico('refresh')}</span><h3>更新快照</h3></div><div class="row-info">${metrics([['本地快照',`<span class="mono">${g.buildid?'Build '+esc(g.buildid):'未记录 Build'} · ${g.manifests} 份清单缓存</span>`],['Hub 状态',esc(statusText)]])}<p aria-live="polite">${esc(hubBusy?hint:g.note||hint)}</p></div><div class="row-actions">${btn(hubBusy?'正在检查…':'从 Hub 更新','check-hub',{icon:hubBusy?'loader':'refresh',primary:true,extra:hubBusy?'disabled data-loading="true" aria-busy="true"':model.busy?'disabled':''})}${checked==='missing'&&!hubBusy?btn('查社区候选','community',{icon:'search'}):''}</div></section>
-      <section class="maintenance-row"><div class="row-title"><span class="row-icon">${ico('box')}</span><h3>DLC 管理</h3></div><div class="row-info">${metrics([['纳入当前配置',`<span class="mono">${count} / ${g.dlc.length}</span>`]])}<p>${g.dlc.length?'仅统计配置记录，不代表已购买或安装。':'DLC 名称与配置数据尚未接入。'}</p></div><div class="row-actions">${btn('管理 DLC','manage-dlc')}</div></section>
+      <section class="maintenance-row snapshot-section"><div class="row-title"><span class="row-icon">${ico('refresh')}</span><h3>更新快照</h3></div><div class="row-info">${metrics([['本地快照',`<span class="mono">${g.buildid?'Build '+esc(g.buildid):'未记录 Build'} · ${g.manifests} 份清单缓存</span>`],['Hub 状态',esc(statusText)]])}<p aria-live="polite">${esc(hubBusy?hint:g.note||hint)}</p></div><div class="row-actions">${btn('比对版本','check-hub',{icon:'refresh',primary:true,extra:model.busy?'disabled':''})}${checked==='missing'&&!hubBusy?btn('查社区候选','community',{icon:'search'}):''}</div></section>
+      <section class="maintenance-row"><div class="row-title"><span class="row-icon">${ico('box')}</span><h3>DLC 管理</h3></div><div class="row-info">${metrics([['纳入当前配置',`<span class="mono">${dlcMetric(g)}</span>`]])}<p>${dlcNote(g)}</p></div><div class="row-actions">${btn('管理 DLC','manage-dlc')}</div></section>
       <section class="maintenance-row lua-row"><div class="row-title"><span class="row-icon">${ico('list')}</span><h3>Lua 配置</h3></div><div class="row-info">${metrics([['当前来源',esc(g.source)],['版本模式',esc(({fixed:'固定版本',auto:'自动选择',mixed:'混合',unavailable:'不可用'})[g.serverMode]||'未识别')]])}${sourceLinks(g)}</div><div class="row-actions">${btn('版本模式','switch-lua-mode')}${btn('编辑 Lua','lua')}${btn('替换 Lua','replace',{icon:'import'})}</div></section>
-      <section class="maintenance-row"><div class="row-title"><span class="row-icon">${ico('grid')}</span><h3>创意工坊</h3></div><div class="row-info"><p>查看当前游戏的订阅项目、安装状态和文件位置。</p></div><div class="row-actions">${btn('管理 Mod','manage-workshop')}</div></section>
+      <section class="maintenance-row"><div class="row-title"><span class="row-icon">${ico('grid')}</span><h3>创意工坊</h3></div><div class="row-info"><p>查看当前游戏的订阅项目、安装状态和文件位置。</p></div><div class="row-actions">${btn('管理 Mod','manage-workshop')}</div></section><section class="maintenance-row"><div class="row-title"><span class="row-icon">${ico('import')}</span><h3>修改器</h3></div><div class="row-info"><p>按当前游戏名称搜索修改器，下载到程序目录的 trainers/。</p></div><div class="row-actions">${btn('搜索修改器','open-trainer',{icon:'search'})}</div></section>
     </div>
   </article>`;
 }
@@ -272,8 +272,8 @@ function uGo(page,{focus=true}={}){
   for(const [key,[id]] of Object.entries(pages))$(id).hidden=key!==page;
   document.querySelectorAll('.u-nav button').forEach(b=>b.dataset.action==='page-'+page?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   $('uCrumb').textContent=pages[page][1];
-  if(page==='lib'&&u.shown===0)unifiedRenderList();if(page==='settings'){paintEnvironment();paintClientSettings();}
-  if(changed)$('main').scrollTop=page==='lib'?u.libScroll:0;syncRail({anchor:false});
+  if(page==='lib'&&u.shown===0)unifiedRenderList();if(page==='settings'){paintEnvironment();paintClientSettings();refreshWatchState(true);}
+  if(changed)$('main').scrollTop=page==='lib'?u.libScroll:0;
   if(focus){const node=$(pages[page][0]).querySelector('h1');node.tabIndex=-1;node.focus({preventScroll:true});}
 }
 function rowsForLibrary(){
@@ -347,9 +347,9 @@ function runCandidateSearch(form){
   setTimeout(()=>{if(u.search!==s)return;s.rows=validatedCandidates(searchCatalog(request.query),request);s.loading=false;if(model.dialog?.kind==='add-games'){const restore=document.activeElement?.id==='searchGame'?'query':null;paintSearchModal({restore});}},160);
 }
 function bindUnified(){
-  library.clear();events.length=0;bindUnifiedInteractions();bindUnifiedManagers();const reset=()=>{u.libScroll=0;unifiedRenderList({reset:true});$('main').scrollTop=0;syncRail({anchor:false});};
+  library.clear();events.length=0;bindUnifiedInteractions();bindUnifiedManagers();const reset=()=>{u.libScroll=0;unifiedRenderList({reset:true});$('main').scrollTop=0;};
   $('librarySearch').addEventListener('input',reset);$('uFilter').addEventListener('change',reset);$('uSort').addEventListener('change',reset);
-  $('main').addEventListener('scroll',()=>{if(u.page!=='lib'||$('dialog').open)return;const node=$('main');if(performance.now()>ux.guard)syncRail();if(node.scrollHeight-node.scrollTop-node.clientHeight<110)appendLibrary();},{passive:true});
+  $('main').addEventListener('scroll',()=>{if(u.page!=='lib'||$('dialog').open)return;const node=$('main');if(node.scrollHeight-node.scrollTop-node.clientHeight<110)appendLibrary();},{passive:true});
   $('librarySearch').addEventListener('keydown',e=>{if(e.key==='ArrowDown'){const first=$('gameList').querySelector('button');if(first){e.preventDefault();first.focus();}}});
   $('gameList').addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;let all=[...$('gameList').querySelectorAll('[data-game]')];const i=all.indexOf(document.activeElement);if(i<0)return;const cols=getComputedStyle($('gameList')).gridTemplateColumns.split(/\s+/).length||1;const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols};e.preventDefault();if(i+delta[e.key]>=all.length){appendLibrary();all=[...$('gameList').querySelectorAll('[data-game]')];}all[e.key==='Home'?0:e.key==='End'?all.length-1:Math.max(0,Math.min(all.length-1,i+delta[e.key]))]?.focus();});
   $('dialogBody').addEventListener('input',e=>{
@@ -387,7 +387,6 @@ function uAction(name,b){
   if(name==='confirm-client-change'){confirmClientChange();return true;}
   if(name==='back-game'){if(u.detailId)open('detail',{id:u.detailId});return true;}
   if(name==='detail-done'){refreshGameCards();if(u.detailId)open('detail',{id:u.detailId});else $('dialog').close();return true;}
-  if(name==='pin-rail'){toggleRailPin();return true;}
   if(name==='detect-steam'||name==='kernel'){if(name==='detect-steam')model.steam=true;else model.kernel=true;event('ok','环境',name==='kernel'?'内核就绪。':'检测到示例 Steam 路径。');renderSetup();paintEnvironment();paintClientSettings();$('uEnvironment').querySelector('button')?.focus();return true;}
   return false;
 }
@@ -404,25 +403,7 @@ function uModalContent(d){
 function unifiedModalClosed(){const id=u.detailId;u.detailId=null;if(id){const b=$('gameList').querySelector(`[data-game="${id}"]`);if(b&&u.page==='lib'){b.focus({preventScroll:true});return true;}}return false;}
 
 'use strict';
-const ux={pinned:false,guard:0,dropTarget:null,drag:null,loadFile:0,compact:false};
-function railAnchor(){
-  const main=$('main'),top=main.getBoundingClientRect().top;
-  const cards=$('gameList').children,edge=Math.max(top,document.querySelector('.u-lib-tools').getBoundingClientRect().bottom);
-  let lo=0,hi=cards.length;
-  while(lo<hi){const i=(lo+hi)>>1;if(cards[i].getBoundingClientRect().bottom<=edge)lo=i+1;else hi=i;}
-  const card=cards[lo];return card?{card,offset:card.getBoundingClientRect().top-top}:null;
-}
-function syncRail({anchor=true}={}){
-  const main=$('main'),compact=!ux.pinned&&u.page==='lib'&&main.scrollTop>35;
-  if(ux.compact===compact)return;
-  const mark=anchor&&u.page==='lib'&&main.scrollTop>0?railAnchor():null;
-  ux.compact=compact;$('app').dataset.compactRail=String(compact);
-  if(mark){const delta=mark.card.getBoundingClientRect().top-main.getBoundingClientRect().top-mark.offset;if(delta){ux.guard=performance.now()+110;main.scrollTop+=delta;}}
-}
-function toggleRailPin(){
-  ux.pinned=!ux.pinned;$('uPin').setAttribute('aria-pressed',String(ux.pinned));
-  const title=ux.pinned?'取消固定侧栏':'固定侧栏';$('uPin').setAttribute('aria-label',title);$('uPin').title=title;$('uPin').querySelector('.u-nav-text').textContent=title;syncRail();
-}
+const ux={dropTarget:null,drag:null,loadFile:0};
 function resizeLog(height){
   const stage=$('main').parentElement,available=stage.clientHeight-$('setupStrip').offsetHeight-$('openDock').closest('footer').offsetHeight;
   const max=Math.max(110,Math.min(380,available-120)),value=Math.max(110,Math.min(max,Math.round(height)));
@@ -512,7 +493,6 @@ function managerRows(){
 const dateLabel=value=>value?new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Shanghai'}).format(Date.parse(value)):'时间未知';
 function paintManager(){
   const m=manager,body=$('uManagerBody');
-  if(m.kind!=='lua-mode'){body.innerHTML='<p>此版本尚未连接真实 '+(m.kind==='dlc'?'DLC':'创意工坊订阅')+' 数据。</p>';return;}
   if(m.kind==='lua-mode'){
     const current=luaModeLabel(m.mode), canChange=m.mode.active+m.mode.inactive>0;
     body.innerHTML=`<div class="u-env-note">当前模式：<strong>${current}</strong></div>${canChange?`<div class="u-mode-options"><label for="uLuaModeChoice">切换为</label><select id="uLuaModeChoice"><option value="auto" ${m.mode.active?'selected':''}>自动选择版本</option><option value="fixed" ${!m.mode.active?'selected':''}>固定到指定版本</option></select></div><p class="u-client-note">只切换现有版本指令的启用状态，不更改版本号，不下载快照。保存仅修改本次预览。</p>`:'<p class="u-client-note">当前 Lua 没有可切换的版本指令，不会新增或改写其他内容。</p>'}<div class="dialog-actions"><button class="btn" type="button" data-manager="close">取消</button><button class="btn primary" type="button" data-manager="save-mode" ${canChange?'':'disabled'}>保存模式</button></div>`;
@@ -533,7 +513,7 @@ function paintManagerRows({keepScroll=false}={}){
 }
 function managerSummary(g,len=managerRows().length){const m=manager;
   if(m.kind==='dlc'){
-    $('uManagerSummary').textContent=`显示 ${len} / ${g.dlc.length} 项 · ${m.draft.filter(Boolean).length} 项纳入配置 · 真实数据尚未接入`;
+    $('uManagerSummary').textContent=`显示 ${len} / ${g.dlc.length} 项 · ${m.draft.filter(Boolean).length} 项纳入配置 · 示例数据`;
     $('uManagerBody').querySelector('[data-manager="save-dlc"]').disabled=!m.draft.some((x,i)=>x!==g.dlc[i].included);
   }else $('uManagerSummary').textContent=`显示 ${len} / ${workshopSamples[m.id]?.length||0} 项 · 订阅时间、图片和路径均为离线示例`;
 }
@@ -577,7 +557,7 @@ function isClientDialog(d){return d?.kind==='client-downgrade'||d?.kind==='clien
 function paintClientSettings(){
   const status=$('uClientState'), client=unifiedClient;
   status.textContent=`当前：${client.current} · 自动更新${client.updatesBlocked?'已禁止':'已允许'} · 内核${model.kernel?'已注入':'未注入'}`;
-  for(const b of document.querySelectorAll('#uSettings [data-action="client-downgrade"], #uSettings [data-action="client-cleanup"]'))b.disabled=b.dataset.action==='client-cleanup'||Boolean(model.busy)||!live.health?.steam_ok||live.health?.steam_running||String(live.health?.client?.target?.version)!=='1779486452';
+  for(const b of document.querySelectorAll('#uSettings [data-action="client-downgrade"], #uSettings [data-action="client-cleanup"]'))b.disabled=b.dataset.action==='client-downgrade'?(Boolean(model.busy)||!live.health?.steam_ok||live.health?.steam_running||String(live.health?.client?.target?.version)!=='1779486452'):Boolean(model.busy);
 }
 function clientRows(d){
   const clean=d.kind==='client-cleanup',client=unifiedClient;
@@ -699,7 +679,7 @@ function open(kind,data={}){
   const dlg=$('dialog');if(!dlg.open)returnFocus=document.activeElement;
   model.dialog={kind,...data};dlg.dataset.kind=kind;generation++;renderDialog();
   if(!dlg.open)dlg.showModal();
-  const first=kind==='add-games'?$('searchGame'):kind==='settings'?$('themeSetting'):kind==='lua'?$('luaText'):kind==='key'?$('keyScenario'):kind==='search'?$('dialogBody').querySelector('[data-action="pick-search"]'):null;
+  const first=kind==='add-games'?$('searchGame'):kind==='trainer-live'?$('uTrainerQuery'):kind==='settings'?$('themeSetting'):kind==='lua'?$('luaText'):kind==='key'?$('keyScenario'):kind==='search'?$('dialogBody').querySelector('[data-action="pick-search"]'):null;
   (first||$('closeDialog')).focus({preventScroll:true});
 }
 const envRow=(title,label,tone,desc,controls='')=>`<div class="env-row"><div><b>${title}</b>${tag(label,tone)}<p>${desc}</p></div><div class="flow-actions">${controls}</div></div>`;
@@ -801,7 +781,7 @@ async function liveLibrary(){
 }
 async function liveHealth(){const h=await liveApi('health');live.health=h;model.steam=h.steam_ok===true;model.kernel=h.kernel?.ready===true;model.key=h.key?.valid===true?'valid':h.key?.has_key?'error':'unset';
   unifiedClient.current=h.client?.current_built||h.client?.current||'未检测到版本';unifiedClient.updatesBlocked=h.kernel?.cfg===true;
-  renderSetup();paintEnvironment();paintClientSettings();renderInspector();if(model.dialog?.kind==='add-games')paintSearchModal();}
+  renderSetup();paintEnvironment();paintClientSettings();renderInspector();if(model.dialog?.kind==='add-games')paintSearchModal();refreshWatchState();}
 async function startLive(){
   const checks=await Promise.allSettled([liveLibrary(),liveHealth()]);
   for(const [i,result] of checks.entries())if(result.status==='rejected'){
@@ -843,7 +823,7 @@ async function runLiveSearch(form){
   finally{s.loading=false;if(u.search===s&&model.dialog?.kind==='add-games')paintSearchModal({restore:document.activeElement?.id==='searchGame'?'query':null});}
 }
 function paintLiveKey(){
-  $('dialogTitle').textContent='ManifestHub Key';$('dialogBody').innerHTML=`<p class="u-client-note">当前状态：${keyText()}。Key 仅保存到本地服务。</p><form id="uLiveKeyForm"><label for="uRealKey">API Key</label><input type="password" id="uRealKey" class="input-text" required maxlength="76" pattern="[0-9a-fA-F]{76}" autocomplete="off" ${model.busy?'disabled':''}><div class="dialog-actions"><button class="btn primary" type="submit" ${model.busy?'disabled':''}>验证并保存</button></div></form>`;}
+  $('dialogTitle').textContent='ManifestHub Key';$('dialogBody').innerHTML=`<p class="u-client-note">当前状态：${keyText()}。Key 仅保存到本地服务。</p><form id="uLiveKeyForm"><label for="uRealKey">API Key</label><div class="u-key-row"><input type="password" id="uRealKey" class="input-text" required maxlength="76" pattern="[0-9a-fA-F]{76}" autocomplete="off" ${model.busy?'disabled':''}><a class="text-link" href="https://manifesthub2.filegear-sg.me/" target="_blank" rel="noopener noreferrer">没有 Key？到 ManifestHub 免费获取</a></div><div class="dialog-actions"><button class="btn primary" type="submit" ${model.busy?'disabled':''}>验证并保存</button></div></form>`;}
 function liveFolderForm(){
   $('dialogTitle').textContent='设置 Steam 目录';$('dialogBody').innerHTML=`<form id="uLivePathForm"><label for="uRealPath">包含 steam.exe 的安装文件夹</label><input class="input-text" type="text" id="uRealPath" required value="${esc(live.health?.steam_dir||'')}"><div class="dialog-actions"><button class="btn primary" type="submit">保存目录</button></div></form>`;}
 function liveAction(name,b){
@@ -863,7 +843,63 @@ function liveAction(name,b){
   }
   if(name==='check-hub'){
     const g=library.get(u.detailId);if(!g)return true;
+    open('snapshot-live',{id:g.id,loading:true});
+    liveStep('比对版本',g.name,async()=>{
+      try{
+        const r=await liveApi('snapshot-check?appid='+g.id);
+        if(model.dialog?.kind==='snapshot-live'&&model.dialog.id===g.id){model.dialog.loading=false;model.dialog.result=r;paintLiveSnapshot();}
+        event(r.state==='current'?'ok':r.state==='update'?'warn':'info',g.name,r.message);
+      }catch(err){
+        if(model.dialog?.kind==='snapshot-live'&&model.dialog.id===g.id){model.dialog.loading=false;model.dialog.error=err.message;paintLiveSnapshot();}
+        throw err;
+      }
+    });
+    return true;
+  }
+  if(name==='open-hub-live'){
+    const id=model.dialog?.id||u.detailId,g=library.get(id);if(!g)return true;
     open('hub-live',{id:g.id});return true;
+  }
+  if(name==='community'){
+    const id=model.dialog?.id||u.detailId,g=library.get(id);if(!g)return true;
+    open('community-live',{id:g.id,loading:true});
+    liveStep('查询社区候选',g.name,async()=>{
+      try{
+        const r=await liveApi('community/search',{appid:g.id});
+        if(model.dialog?.kind==='community-live'&&model.dialog.id===g.id){model.dialog.loading=false;model.dialog.rows=r.results||[];model.dialog.message=r.message||'';paintLiveCommunity();}
+        event('info',g.name,'社区候选：'+(r.found||0)+' 个来源命中。');
+      }catch(err){
+        if(model.dialog?.kind==='community-live'&&model.dialog.id===g.id){model.dialog.loading=false;model.dialog.error=err.message;paintLiveCommunity();}
+        throw err;
+      }
+    });
+    return true;
+  }
+  if(name==='community-preview'){
+    const d=model.dialog;if(d?.kind!=='community-live'||!b?.dataset?.token||model.busy)return true;
+    d.token=b.dataset.token;
+    liveStep('预检社区候选',library.get(d.id)?.name||'社区候选',async()=>{
+      const plan=await liveApi('package/community',{candidate:d.token});
+      if(!plan.token)throw Error('预检没有返回可应用的结果。');
+      if(model.dialog===d){d.plan=plan;paintLiveCommunity();}
+    });
+    return true;
+  }
+  if(name==='community-apply'){
+    const d=model.dialog;if(d?.kind!=='community-live'||!d.plan?.token||model.busy)return true;
+    const g=library.get(d.id);
+    liveStep('应用社区候选',g?.name||'社区候选',async()=>{
+      const res=await liveApi('package/apply',{token:d.plan.token,replace:true});
+      await liveLibrary();
+      if(model.dialog===d)open('detail',{id:d.id});
+      event('ok',g?.name||'社区候选',res.message||'社区候选已应用。');
+    });
+    return true;
+  }
+  if(name==='community-back'){
+    const d=model.dialog;if(d?.kind!=='community-live')return true;
+    open('community-live',{id:d.id,rows:d.rows||[],message:d.message||''});
+    return true;
   }
   if(name==='confirm-live-hub'){
     const g=library.get(model.dialog?.id);if(!g||!canHub()||model.busy)return true;
@@ -886,10 +922,67 @@ function liveAction(name,b){
       const res=await liveApi('package/apply',{token:plan.token,replace:true});await liveLibrary();if(model.dialog===d&&u.detailId===d.id)open('detail',{id:d.id});event('ok','Lua',res.message||'配置已替换。');
     });return true;
   }
-  if(name==='client-cleanup'){notice('净化尚未接入真实客户端。');return true;}
+  if(name==='client-cleanup'){
+    if(model.busy)return true;
+    open('cleanup-live',{keepLua:true,loading:true});
+    loadCleanupPlan();
+    return true;
+  }
+  if(name==='load-cleanup-plan'){if(model.dialog?.kind==='cleanup-live'&&!model.dialog.running)loadCleanupPlan();return true;}
+  if(name==='confirm-live-cleanup'){
+    const d=model.dialog;if(d?.kind!=='cleanup-live'||d.running||d.done||model.busy)return true;
+    d.running=true;d.error='';paintLiveCleanup();
+    liveStep('净化 Steam','Steam 客户端',async()=>{
+      try{
+        const r=await liveApi('client-cleanup',{keep_lua:d.keepLua});
+        d.running=false;d.done=true;d.steps=r.steps||[];
+        await liveHealth();paintLiveCleanup();
+        event('ok','Steam 客户端','净化完成，Steam 客户端自动更新已恢复。');
+      }catch(err){d.running=false;d.error=err.message;await loadCleanupPlan(true);throw err;}
+    });
+    return true;
+  }
   if(name==='confirm-client-change'){
     const d=model.dialog;if(d?.kind!=='client-downgrade'||d.running||d.done||model.busy)return true;
     d.error='';d.running=true;paintClientDialog();liveStep('回退 Steam 客户端','Steam 客户端',async()=>{try{const job=await liveJob('client-downgrade',{});await liveHealth();d.done=job.state==='done';event(d.done?'ok':'warn','Steam 客户端',d.done?'已回退并禁止自动更新。':job.error||'回退后未能禁止自动更新。');if(!d.done)d.error=job.error||'客户端已覆盖，但没有成功冻结。';}catch(error){d.error=error.message;try{await liveHealth();}catch{}throw error;}finally{d.running=false;}});return true;
+  }
+  if(name==='open-watch'){open('watch-live',{loading:true,status:null,error:''});loadLiveWatch(model.dialog);return true;}
+  if(name==='refresh-watch'){const d=model.dialog;if(d?.kind!=='watch-live')return true;d.loading=true;paintLiveWatch();loadLiveWatch(d);return true;}
+  if(name==='toggle-watch'){
+    const d=model.dialog;if(d?.kind!=='watch-live'||!d.status||d.loading)return true;
+    (async()=>{try{const r=await liveApi('workshop-watch',{enabled:!d.status.enabled});if(model.dialog===d){d.status=r;d.error='';paintLiveWatch();}refreshWatchState(true);event('info','工坊修补',r.enabled?'已开启自动补清单。':'已暂停自动补清单。');}
+      catch(err){if(model.dialog===d){d.error=err.message;paintLiveWatch();}event('error','工坊修补',err.message);}})();
+    return true;
+  }
+  if(name==='open-trainer'){
+    const g=u.detailId?library.get(u.detailId):null;
+    open('trainer-live',{query:g?.name||'',appid:g?.id||'',loading:false,error:'',rows:null,detail:null,detailLoading:false,detailError:'',job:null,done:0,total:0,finished:null,installed:null,installedError:'',pendingRemove:''});
+    const d=model.dialog;loadTrainerList(d);if(g)runTrainerSearch(d);
+    return true;
+  }
+  if(name==='trainer-detail'){
+    const d=model.dialog;if(d?.kind!=='trainer-live'||d.detailLoading||d.job||!b?.dataset?.url)return true;
+    loadTrainerDetail(d,b.dataset.url);return true;
+  }
+  if(name==='trainer-get'){
+    const d=model.dialog;if(d?.kind!=='trainer-live'||d.job||model.busy||!b?.dataset?.url)return true;
+    const pick=Number(b.dataset.pick)||0;
+    startTrainerGet(d,b.dataset.url,pick,d.detail?.downloads?.[pick]?.name);
+    return true;
+  }
+  if(name==='trainer-open'){
+    const target=b?.dataset?.name;if(!target)return true;
+    (async()=>{try{const r=await liveApi('trainer-open',{name:target});event('ok','修改器',r.msg||'已在资源管理器中打开。');}catch(err){event('error','修改器',err.message);}})();
+    return true;
+  }
+  if(name==='trainer-remove'){
+    const d=model.dialog;if(d?.kind!=='trainer-live'||d.job||!b?.dataset?.name)return true;
+    const target=b.dataset.name;
+    if(d.pendingRemove!==target){d.pendingRemove=target;paintLiveTrainer();return true;}
+    d.pendingRemove='';paintLiveTrainer();
+    (async()=>{try{const r=await liveApi('trainer-remove',{name:target});for(const line of r.steps||[])event('info','修改器',String(line));event('ok','修改器','已删除 '+target+'。');}
+      catch(err){event('error','修改器',err.message);}finally{if(model.dialog===d)await loadTrainerList(d);}})();
+    return true;
   }
   return false;
 }
@@ -897,9 +990,315 @@ function saveLiveLua(id,text,onSuccess){
   const g=library.get(id);if(!g)return;const expected=g.expectedLua;const rev=generation;
   liveStep('保存 Lua',g.name,async()=>{const r=await liveApi('lua-write',{appid:id,text,expected});await liveLibrary();onSuccess?.();if(generation===rev&&model.dialog?.kind==='lua'&&u.detailId===id)open('detail',{id});event('ok',g.name,r.message||'Lua 已保存。');});
 }
+// ---- 只读比对、社区候选与净化预检（全部来自本地服务，不使用示例数据）
+const liveDate=value=>{const t=Number(value)||0;return t?new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Asia/Shanghai'}).format(new Date(t*1000)):'未知';};
+const liveStamp=value=>{const t=Number(value)||0;return t?new Intl.DateTimeFormat('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Shanghai'}).format(new Date(t*1000)):'未知';};
+const liveModeLabel=mode=>({fixed:'固定版本',auto:'自动选择',mixed:'混合',unavailable:'不可用'})[mode]||'未识别';
+const liveHead=id=>{const g=library.get(id);return `<p class="u-client-note">${esc(g?.name||'App ID '+id)} · App ID ${esc(id)} · 只读查询，不会修改本地配置。</p>`;};
+const snapshotIcon={current:'check',update:'refresh',missing:'warning',partial:'warning',auth:'warning',network:'error',unavailable:'info'};
+function paintLiveSnapshot(){
+  const d=model.dialog;if(d?.kind!=='snapshot-live')return;
+  $('dialogTitle').textContent='版本比对（只读）';
+  const head=liveHead(d.id),r=d.result;
+  const actions=()=>`<div class="dialog-actions">${btn('返回游戏详情','back-game')}${r&&['missing','partial','auth','unavailable'].includes(r.state)?btn('查社区候选','community',{icon:'search'}):''}${btn('从 Hub 更新配置','open-hub-live',{icon:'import',primary:true,extra:!canHub()||model.busy?'disabled':''})}</div>`;
+  if(d.loading){$('dialogBody').innerHTML=head+`<div class="u-env-note u-busy">${ico('loader')} 正在比对本地配置与 Steam 公开清单…</div>`;return;}
+  if(d.error||!r){$('dialogBody').innerHTML=head+`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(d.error||'没有返回比对结果。')}</div>`+actions();return;}
+  const hub=r.hub||{},absent=hub.absent||[];
+  const hubText=!hub.probed?'未探测（没有可用 Key 或没有 depot）':absent.length&&absent.length===hub.probed?`Hub 缺少全部 ${hub.probed} 个已探测清单`:absent.length?`Hub 缺少 ${absent.length} 个 depot：${absent.join('、')}`:hub.auth?'Hub Key 无效或已过期':hub.network?'Hub 查询失败或被限流':`已探测 ${hub.probed} 个 depot，Hub 均可返回`;
+  const rows=[
+    ['本地配置',r.local?.lua?`${r.local.depots} 个 depot · ${r.local.cached} 份清单已缓存`:'没有本地 Lua 配置'],
+    ['Steam 公开清单',r.remote?.depots?`${esc(r.remote.name||'未命名')} · ${r.remote.depots} 个 depot`:'未取得'],
+    ['清单号已变化',r.changed?.length?r.changed.map(x=>`<span class="mono">${esc(x.depot)}</span> ${esc(x.local)} → ${esc(x.remote)}`).join('<br>'):'无'],
+    ['本地未登记',r.missing?.length?r.missing.map(x=>`<span class="mono">${esc(x.depot)}</span> ${esc(x.remote)}`).join('<br>'):'无'],
+    ['Hub 可用性',esc(hubText)],
+    ['比对时间',esc(liveStamp(r.checked_at))]
+  ];
+  let keyLink='';try{const u=new URL(r.key_url||'');if(u.protocol==='https:')keyLink=`<a href="${esc(u.href)}" target="_blank" rel="noreferrer noopener">打开 Key 申请页面</a>`;}catch{}
+  $('dialogBody').innerHTML=head+`<div class="u-env-note${r.state==='current'?'':' u-note-warn'}" role="status">${ico(snapshotIcon[r.state]||'info')} ${esc(r.message)}</div>`+table(['项目','结果'],rows)+(r.need_key&&keyLink?`<p class="u-client-note">${keyLink}</p>`:'')+actions();
+}
+function paintLiveCommunity(){
+  const d=model.dialog;if(d?.kind!=='community-live')return;
+  $('dialogTitle').textContent='社区候选';
+  const head=liveHead(d.id);
+  if(d.loading){$('dialogBody').innerHTML=head+`<div class="u-env-note u-busy">${ico('loader')} 正在查询社区仓库索引…</div>`;return;}
+  if(d.error){$('dialogBody').innerHTML=head+`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(d.error)}</div><div class="dialog-actions">${btn('返回游戏详情','back-game')}</div>`;return;}
+  if(d.plan){
+    const p=d.plan,games=p.games||[];
+    const rows=games.map(x=>[`<span class="mono">${esc(x.appid)}</span>`,esc(liveModeLabel(x.mode)),`${x.depots} 个 depot`,x.conflict?'已有本地配置，将替换':'本地没有配置',`${x.changed_refs} 个清单号变化 · ${x.removed_refs} 个登记被移除`,`${x.included} 份包内清单 · ${x.cached} 份本地已有 · ${x.missing} 份缺失`]);
+    $('dialogBody').innerHTML=head+`<p class="u-client-note">来源：${esc(p.source||'社区仓库')}${p.using_local_lua?' · 该候选只有清单，沿用本地 Lua':''}。预检已核对 Lua 与清单，应用前会备份。</p>`
+      +(rows.length?table(['App ID','版本模式','Depot','本地状态','清单号','清单来源'],rows):'<p class="u-client-note">预检没有返回可应用的游戏。</p>')
+      +(p.missing?.length?`<div class="u-env-note u-note-warn">${ico('warning')} 缺少 ${p.missing.length} 份清单，应用后这些 depot 仍需自行补充。</div>`:'')
+      +`<div class="dialog-actions">${btn('返回候选','community-back')}${btn('应用候选','community-apply',{primary:true,extra:model.busy||!rows.length?'disabled':''})}</div>`;
+    return;
+  }
+  const rows=d.rows||[];
+  const list=rows.map(r=>{
+    const found=r.status==='found';
+    const detail=found?`${r.lua||0} 个 Lua · ${r.manifests||0} 份清单 · 更新于 ${esc(liveDate(Date.parse(r.updated_at)/1000))}`:esc(r.detail||'查询失败');
+    const action=found?(r.can_preview?btn('预检','community-preview',{extra:`data-token="${esc(r.candidate)}"`}):'<small>只有清单，需先导入 Lua</small>'):'';
+    return `<div class="u-live-row"><span class="u-entry-name"><b>${esc(r.repo)}</b><small>${detail}</small></span>${action}</div>`;
+  }).join('');
+  $('dialogBody').innerHTML=head+`<p class="u-client-note">${esc(d.message||'查询只读取仓库索引；选择候选后还会核对 Lua 和清单。')}</p>`
+    +(rows.length?`<div class="u-manager-list">${list}</div>`:'<div class="u-manager-empty"><strong>没有可用的社区候选</strong><span>可以改用「替换 Lua」手动导入。</span></div>')
+    +`<div class="dialog-actions">${btn('返回游戏详情','back-game')}${btn('重新查询','community',{icon:'refresh',extra:model.busy?'disabled':''})}</div>`;
+}
+const cleanupAction={restore:'还原原文件',remove:'删除',keep:'保留',skip:'不处理',gone:'已不存在'};
+const cleanupKind={kernel:'内核',cfg:'steam.cfg',lua:'Lua'};
+function paintLiveCleanup(){
+  const d=model.dialog;if(d?.kind!=='cleanup-live')return;
+  $('dialogTitle').textContent='净化 Steam';
+  const head='<p class="u-client-note">只撤销能核实归属的 Unlock 写入：内核文件、steam.cfg，以及按选择的 Lua。改动前整体备份；无法确认归属的文件不会处理。</p>';
+  if(d.loading){$('dialogBody').innerHTML=head+`<div class="u-env-note u-busy">${ico('loader')} 正在核对 Unlock 写入记录…</div>`;return;}
+  if(d.done){
+    $('dialogBody').innerHTML=head+`<div class="u-env-note" role="status">${ico('check')} 净化完成；Steam 客户端自动更新已恢复，重启 Steam 后生效。</div>`+(d.steps?.length?`<ul class="u-live-steps">${d.steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'')+`<div class="dialog-actions">${btn('关闭','close-dialog',{primary:true})}</div>`;
+    return;
+  }
+  const p=d.plan;
+  if(!p){
+    $('dialogBody').innerHTML=head+`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(d.error||'没有返回预检结果。')}</div><div class="dialog-actions">${btn('关闭','close-dialog')}${btn('重新预检','load-cleanup-plan')}</div>`;
+    return;
+  }
+  const blocked=p.blocked||[],items=p.items||[],unverified=p.unverified||[];
+  const rows=items.map(i=>[esc(i.name),esc(cleanupKind[i.kind]||i.kind||'未知'),esc(cleanupAction[i.action]||i.action),esc(i.reason||'')]);
+  const blockedNote=blocked.length?`<div class="u-env-note u-note-warn">${ico('warning')} ${blocked.map(esc).join('；')}</div>`:'';
+  const unverifiedNote=unverified.length?`<p class="u-client-note">以下文件没有 Unlock 写入记录，不会按文件名删除：${unverified.map(x=>esc(x.name)).join('、')}</p>`:'';
+  const errorNote=d.error?`<div class="u-env-note u-note-warn" role="status">${ico('warning')} ${esc(d.error)}</div>`:'';
+  const busy=d.running?`<div class="u-env-note u-busy">${ico('loader')} 正在撤销写入并备份…</div>`:'';
+  $('dialogBody').innerHTML=head+blockedNote+`<div class="u-env-note" role="status">${ico(blocked.length||!p.actionable?'info':'check')} ${esc(p.message||'')}</div>`
+    +(rows.length?table(['文件','类型','处理','说明'],rows):'')+unverifiedNote+busy+errorNote
+    +`<label class="u-keep-lua"><input type="checkbox" id="uLiveKeepLua" ${d.keepLua?'checked':''} ${d.running?'disabled':''}> 保留 Lua 配置</label>`
+    +`<p class="u-client-note">取消保留后，确认净化会删除 Unlock 写入的 Lua；游戏库记录和已下载的清单不会被删除。</p>`
+    +`<div class="dialog-actions">${btn(d.running?'关闭':'取消','close-dialog')}${btn(d.running?'正在处理…':'确认净化','confirm-live-cleanup',{primary:true,extra:blocked.length||!p.actionable||d.running||model.busy?'disabled':''})}</div>`;
+}
+async function loadCleanupPlan(keepError){
+  const d=model.dialog;if(d?.kind!=='cleanup-live')return;
+  const keepFocus=document.activeElement?.id==='uLiveKeepLua';
+  if(!keepError)d.error='';
+  d.loading=true;paintLiveCleanup();
+  try{
+    const plan=await liveApi('cleanup-plan?keep_lua='+(d.keepLua?'1':'0'));
+    if(model.dialog!==d)return;
+    d.loading=false;d.plan=plan;paintLiveCleanup();
+  }catch(err){
+    if(model.dialog!==d)return;
+    d.loading=false;d.plan=null;d.error=err.message;paintLiveCleanup();
+  }
+  if(keepFocus&&model.dialog===d)$('uLiveKeepLua')?.focus({preventScroll:true});
+}
+const _uModalContent=uModalContent;
+uModalContent=function(d){
+  if(d.kind==='snapshot-live'){paintLiveSnapshot();return true;}
+  if(d.kind==='community-live'){paintLiveCommunity();return true;}
+  if(d.kind==='cleanup-live'){paintLiveCleanup();return true;}
+  if(d.kind==='watch-live'){paintLiveWatch();return true;}
+  if(d.kind==='trainer-live'){paintLiveTrainer();return true;}
+  return _uModalContent(d);
+};
+// ---- 真实 DLC 与创意工坊数据
+function dlcMetric(g){return g.dlcLoaded?`${g.dlc.filter(x=>x.included).length} / ${g.dlc.length}`:'尚未读取';}
+function dlcNote(g){return g.dlcLoaded?`名称与封面来自 Steam 商店；「已纳入」只表示本地 Lua 登记了该 App ID${g.dlcTruncated?'（列表已截断）':''}。`:'打开「管理 DLC」从 Steam 商店读取名称、封面和本地登记情况。';}
+const liveKinds=['dlc','workshop'];
+const _showManager=showManager,_paintManager=paintManager,_paintManagerRows=paintManagerRows,_managerSummary=managerSummary;
+const liveThumb=cover=>cover?`<span class="u-entry-thumb" aria-hidden="true"><img src="${esc(cover)}" loading="lazy" alt=""></span>`:managerThumb(null);
+function liveManagerRows(m){
+  const q=(m.search||'').trim().toLocaleLowerCase();
+  const rows=(m.rows||[]).filter(x=>x.name.toLocaleLowerCase().includes(q));
+  if(m.kind==='workshop')rows.sort((a,b)=>(m.sort==='oldest'?1:-1)*((Number(a.recorded_at)||0)-(Number(b.recorded_at)||0)));
+  return rows;
+}
+function liveManagerSummary(m,len){
+  const node=$('uManagerSummary');if(!node)return;
+  const total=(m.rows||[]).length;
+  node.textContent=m.kind==='dlc'
+    ?`显示 ${len} / ${total} 项 · ${(m.rows||[]).filter(x=>x.configured).length} 项已纳入本地配置`
+    :`显示 ${len} / ${total} 项 · ${(m.rows||[]).filter(x=>x.installed).length} 项已安装 · 时间为本机记录时间，不是订阅时间`;
+}
+paintManager=function(){
+  const m=manager;if(!m||!liveKinds.includes(m.kind))return _paintManager();
+  const label=m.kind==='dlc'?'搜索 DLC 名称':'搜索 Mod 名称';
+  $('uManagerBody').innerHTML=`<div class="u-manager-tools"><label class="search-field">${ico('search')}<input type="search" id="uManagerSearch" aria-label="${label}" placeholder="${label}" autocomplete="off" value="${esc(m.search||'')}"></label>${m.kind==='workshop'?'<select id="uWorkshopSort" aria-label="记录时间排序"><option value="newest">最近记录优先</option><option value="oldest">最早记录优先</option></select>':''}</div><div class="u-manager-list" id="uManagerList" aria-label="项目列表"></div><div class="u-manager-footer"><p id="uManagerSummary" aria-live="polite"></p></div><p class="u-client-note" id="uManagerNote">${esc(m.message||'')}</p>`;
+  paintManagerRows();
+};
+paintManagerRows=function({keepScroll=false}={}){
+  const m=manager;if(!m||!liveKinds.includes(m.kind))return _paintManagerRows({keepScroll});
+  const root=$('uManagerList');if(!root)return;
+  const top=root.scrollTop;
+  if(m.loading){root.innerHTML=`<div class="u-manager-empty u-busy">${ico('loader')}<strong>正在读取${m.kind==='dlc'?' Steam 商店 DLC':'本机创意工坊记录'}…</strong></div>`;liveManagerSummary(m,0);return;}
+  if(m.error){root.innerHTML=`<div class="u-manager-empty attention"><strong>读取失败</strong><span>${esc(m.error)}</span></div>`;liveManagerSummary(m,0);return;}
+  const rows=liveManagerRows(m);
+  root.innerHTML=rows.length?rows.map(x=>m.kind==='dlc'
+    ?`<div class="u-manager-row">${liveThumb(x.cover)}<span class="u-entry-name"><b>${esc(x.name)}</b><small>App ID ${esc(x.appid)} · ${x.configured?'已纳入本地配置':'未纳入本地配置'}</small></span></div>`
+    :`<div class="u-manager-row" data-workshop-id="${esc(x.id)}">${liveThumb(x.cover)}<span class="u-entry-name"><b>${esc(x.name)}</b><small>${x.creator?esc(x.creator)+' · ':''}本地记录时间 ${esc(liveDate(x.recorded_at))} · ${x.installed?'已安装':'未安装'}</small></span>${x.installed?`<button class="btn" type="button" data-live="open-folder" data-id="${esc(x.id)}">${ico('folder')}打开文件夹</button>`:''}</div>`).join('')
+    :`<div class="u-manager-empty"><strong>${m.search?'没有匹配的项目':m.kind==='dlc'?'Steam 商店没有登记这个游戏的 DLC':'本机没有这个游戏的创意工坊记录'}</strong>${m.search?'<span>更换搜索词或清空筛选。</span>':''}</div>`;
+  if(keepScroll)root.scrollTop=top;
+  liveManagerSummary(m,rows.length);
+};
+managerSummary=function(g,len){const m=manager;if(m&&liveKinds.includes(m.kind))return liveManagerSummary(m,len??liveManagerRows(m).length);return _managerSummary(g,len);};
+async function loadLiveManager(kind,id){
+  const m=manager;if(!m)return;
+  try{
+    const r=await liveApi((kind==='dlc'?'dlc?appid=':'workshop?appid=')+encodeURIComponent(id));
+    if(manager!==m||m.id!==id)return;
+    m.loading=false;m.rows=Array.isArray(r.items)?r.items:[];m.message=r.message||'';
+    if(kind==='dlc'){const g=library.get(id);if(g){g.dlc=m.rows.map(x=>({name:x.name,included:!!x.configured}));g.dlcLoaded=true;g.dlcTruncated=!!r.truncated;}}
+    if(manager===m&&$('uManager').open){const note=$('uManagerNote');if(note)note.textContent=m.message;paintManagerRows({keepScroll:true});}
+    if(model.dialog?.kind==='detail')unifiedInspectorDraw();
+  }catch(err){
+    if(manager!==m)return;
+    m.loading=false;m.error=err.message;paintManagerRows();
+  }
+}
+showManager=function(kind,trigger){
+  if(!liveKinds.includes(kind))return _showManager(kind,trigger);
+  _showManager(kind,trigger);
+  if(!manager||manager.kind!==kind)return;
+  manager.loading=true;manager.rows=null;manager.error='';manager.message='';paintManagerRows();
+  loadLiveManager(kind,manager.id);
+};
 function bindLiveForms(){
-  $('dialogBody').addEventListener('submit',e=>{if(!['uLiveKeyForm','uLivePathForm'].includes(e.target.id))return;e.preventDefault();const key=e.target.id==='uLiveKeyForm',dialog=model.dialog,value=$(key?'uRealKey':'uRealPath').value;
+  $('dialogBody').addEventListener('submit',e=>{
+    if(e.target.id==='uTrainerForm'){e.preventDefault();const d=model.dialog;if(d?.kind!=='trainer-live'||d.loading||d.job)return;d.query=$('uTrainerQuery')?.value??d.query;runTrainerSearch(d);return;}
+    if(!['uLiveKeyForm','uLivePathForm'].includes(e.target.id))return;e.preventDefault();const key=e.target.id==='uLiveKeyForm',dialog=model.dialog,value=$(key?'uRealKey':'uRealPath').value;
     liveStep(key?'验证 Key':'保存目录','Steam 环境',async()=>{await liveApi(key?'key':'steam-dir',key?{apikey:value}:{steam_dir:value});await Promise.all([liveHealth(),key?Promise.resolve():liveLibrary()]);if(model.dialog===dialog)$('dialog').close();event('ok','Steam 环境',key?'Key 已验证并保存。':'Steam 目录已保存。');});
+  });
+  $('dialogBody').addEventListener('change',e=>{if(e.target.id!=='uLiveKeepLua'||model.dialog?.kind!=='cleanup-live'||model.dialog.running)return;model.dialog.keepLua=e.target.checked;loadCleanupPlan();});
+  $('uManagerBody').addEventListener('click',async e=>{
+    const target=e.target.closest('[data-live]');if(!target||!manager||target.dataset.live!=='open-folder')return;
+    try{const r=await liveApi('workshop-open',{appid:manager.id,id:target.dataset.id});event('ok','创意工坊','已在资源管理器中打开：'+r.msg);}
+    catch(err){event('error','创意工坊',err.message);}
+  });
+}
+// ---- 工坊 / 更新自动修补：状态与事件都来自本地服务的监听线程
+const watchLabel=s=>!s||!s.running?'未启动':s.enabled?'监听中':'已暂停';
+let watchStateAt=0;
+async function refreshWatchState(force){
+  const node=$('uWatchState');if(!node)return;
+  const stamp=performance.now();if(!force&&stamp-watchStateAt<1500)return;watchStateAt=stamp;
+  try{const s=await liveApi('workshop-watch');node.textContent=`${watchLabel(s)} · 已补好 ${s.fixed||0} · 补不到 ${s.failed||0}${s.msg?' · '+s.msg:''}`;}
+  catch{node.textContent='无法读取修补状态。';}
+}
+async function loadLiveWatch(d){
+  if(d?.kind!=='watch-live')return;
+  try{const s=await liveApi('workshop-watch');if(model.dialog!==d)return;d.status=s;d.error='';}
+  catch(err){if(model.dialog!==d)return;d.status=null;d.error=err.message;}
+  finally{d.loading=false;}
+  if(model.dialog===d)paintLiveWatch();
+}
+function paintLiveWatch(){
+  const d=model.dialog;if(d?.kind!=='watch-live')return;
+  $('dialogTitle').textContent='工坊 / 更新自动修补';
+  const head='<p class="u-client-note">Steam 下载创意工坊内容或游戏更新失败（Failed to get manifest request code）时，自动把缺失的清单补进 depotcache。需要有效的 Hub Key；只读取 Steam 日志并下载清单，不会改动游戏文件。</p>';
+  const actions=()=>`<div class="dialog-actions">${btn('关闭','close-dialog')}${btn('重新读取','refresh-watch',{icon:'refresh',extra:d.loading?'disabled':''})}${btn(d.status?.enabled?'暂停自动修补':'开启自动修补','toggle-watch',{primary:true,extra:d.loading||!d.status?.running?'disabled':''})}</div>`;
+  if(d.loading){$('dialogBody').innerHTML=head+`<div class="u-env-note u-busy">${ico('loader')} 正在读取修补状态…</div>`+actions();return;}
+  const s=d.status;
+  if(d.error||!s){$('dialogBody').innerHTML=head+`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(d.error||'没有返回修补状态。')}</div>`+actions();return;}
+  const events=(s.events||[]).slice(-40).reverse();
+  const list=events.map(e=>{
+    const extra=[e.app?'app '+e.app:'',e.depot?'depot '+e.depot:'',e.attempt?'第 '+e.attempt+' 次':'',e.why||''].filter(Boolean).join(' · ');
+    return `<div class="u-live-row"><span class="u-entry-name"><b>${esc(e.msg||'')}</b><small>${esc(extra||'—')}</small></span><span class="mono">${esc(e.t||'')}</span></div>`;
+  }).join('');
+  $('dialogBody').innerHTML=head+(s.msg?`<div class="u-env-note u-note-warn">${ico('info')} ${esc(s.msg)}</div>`:'')
+    +table(['项目','数值'],[['当前状态',esc(watchLabel(s))],['已补好',String(s.fixed||0)],['补不到',String(s.failed||0)],['扫描次数',String(s.scans||0)],['运行时长',Number(s.since_h||0).toFixed(2)+' 小时']])
+    +(events.length?`<div class="u-manager-list">${list}</div>`:'<div class="u-manager-empty"><strong>暂无事件</strong><span>Steam 日志里出现清单缺失时会自动尝试修补。</span></div>')+actions();
+}
+// ---- 修改器：搜索 → 下载项 → 下载 → 本地库；数据来自 flingtrainer.com 公开页面，文件落到 trainers/
+const trainerKind={zip:'压缩包 · 下载后自动解压',exe:'可执行文件',archive:'压缩包 · 需自行解压'};
+const liveSize=bytes=>{const n=Number(bytes)||0;return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';};
+const trainerPercent=d=>{const total=Number(d.total)||0,done=Number(d.done)||0;return total?Math.min(100,Math.round(done*100/total)):0;};
+function updateTrainerProgress(d){
+  const pct=trainerPercent(d),label=$('uTrainerProgress'),bar=$('uTrainerBar');
+  if(label)label.textContent=pct+'%';
+  if(bar)bar.style.width=pct+'%';
+}
+async function loadTrainerList(d){
+  try{const rows=await liveApi('trainer-list');if(model.dialog!==d)return;d.installed=Array.isArray(rows)?rows:[];d.installedError='';}
+  catch(err){if(model.dialog!==d)return;d.installed=null;d.installedError=err.message;}
+  if(model.dialog===d)paintLiveTrainer();
+}
+function paintLiveTrainer(){
+  const d=model.dialog;if(d?.kind!=='trainer-live')return;
+  const active=document.activeElement,keep=active&&$('dialogBody').contains(active)?active.id:null;
+  const typed=$('uTrainerQuery');if(typed)d.query=typed.value;
+  $('dialogTitle').textContent='修改器';
+  const busy=Boolean(d.job)||d.loading||d.detailLoading;
+  let html='<p class="u-client-note">来源 flingtrainer.com 的公开页面，文件保存到程序目录的 trainers/，压缩包会自动解压。修改器是第三方可执行文件，运行前请自行确认来源。</p>'
+    +`<form id="uTrainerForm" class="u-search-form"><label class="search-field">${ico('search')}<input id="uTrainerQuery" type="search" autocomplete="off" maxlength="180" placeholder="游戏名称" aria-label="搜索修改器" value="${esc(d.query||'')}" ${d.job?'disabled':''}></label><button type="submit" class="btn primary" ${busy||!(d.query||'').trim()?'disabled':''}>${ico('search')}搜索</button></form>`;
+  if(d.loading)html+=`<div class="u-env-note u-busy">${ico('loader')} 正在搜索修改器…</div>`;
+  else if(d.error)html+=`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(d.error)}</div>`;
+  else if(d.job)html+=`<div class="u-env-note u-busy">${ico('loader')} 正在下载：${esc(d.job)} <span class="mono" id="uTrainerProgress">${trainerPercent(d)}%</span></div><div class="u-live-progress"><i id="uTrainerBar" style="width:${trainerPercent(d)}%"></i></div>`;
+  else if(d.finished)html+=`<div class="u-env-note" role="status">${ico('check')} ${esc(d.finished)}</div>`;
+  if(Array.isArray(d.rows)&&!d.job){
+    html+=d.tried?.length>1?`<p class="u-client-note">「${esc(d.tried[0])}」没有结果，已改用「${esc(d.tried[d.tried.length-1])}」。</p>`:'';
+    html+=d.rows.length?`<div class="u-manager-list">${d.rows.map(r=>`<div class="u-live-row"><span class="u-entry-name"><b>${esc(r.title)}</b><small>${esc(String(r.url||'').replace(/^https?:\/\//,''))}</small></span>${btn('查看下载项','trainer-detail',{extra:`data-url="${esc(r.url)}"${busy?' disabled':''}`})}</div>`).join('')}</div>`
+      :'<div class="u-manager-empty"><strong>没有找到匹配的修改器</strong><span>换个名称或英文名再试。</span></div>';
+  }
+  if(d.detailLoading)html+=`<div class="u-env-note u-busy">${ico('loader')} 正在读取下载项…</div>`;
+  else if(d.detailError)html+=`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(d.detailError)}</div>`;
+  else if(d.detail){
+    const files=d.detail.downloads||[];
+    html+=`<p class="u-client-note">${esc(d.detail.title||'下载项')}${d.detail.version?' · 版本 '+esc(d.detail.version):''}</p>`
+      +(files.length?`<div class="u-manager-list">${files.map((x,i)=>`<div class="u-live-row"><span class="u-entry-name"><b>${esc(x.name)}</b><small>${esc(trainerKind[x.kind]||x.kind||'文件')}</small></span>${btn('下载','trainer-get',{icon:'import',extra:`data-url="${esc(d.detail.url)}" data-pick="${i}"${busy?' disabled':''}`})}</div>`).join('')}</div>`
+        :'<div class="u-manager-empty"><strong>这个页面没有可下载的文件</strong></div>');
+  }
+  html+='<p class="u-client-note">已下载到 trainers/</p>';
+  if(d.installedError)html+=`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(d.installedError)}</div>`;
+  else if(d.installed===null)html+=`<div class="u-env-note u-busy">${ico('loader')} 正在读取已下载列表…</div>`;
+  else html+=d.installed.length?`<div class="u-manager-list">${d.installed.map(r=>`<div class="u-live-row"><span class="u-entry-name"><b>${esc(r.name)}</b><small>${esc(liveSize(r.size))} · ${Number(r.files)||0} 个文件 · ${esc(liveDate(r.mtime))}</small></span><span class="u-live-actions">${btn('打开','trainer-open',{icon:'folder',extra:`data-name="${esc(r.name)}"`})}${btn(d.pendingRemove===r.name?'确认删除':'删除','trainer-remove',{extra:`data-name="${esc(r.name)}"${d.job?' disabled':''}`})}</span></div>`).join('')}</div>`
+    :'<div class="u-manager-empty"><strong>还没有下载过修改器</strong></div>';
+  html+=`<div class="dialog-actions">${u.detailId?btn('返回游戏详情','back-game'):''}${btn('关闭','close-dialog')}</div>`;
+  $('dialogBody').innerHTML=html;
+  if(keep)$(keep)?.focus({preventScroll:true});
+}
+async function runTrainerSearch(d){
+  const q=(d.query||'').trim();if(!q||d.loading||d.job)return;
+  d.loading=true;d.error='';d.rows=null;d.tried=null;d.detail=null;d.detailError='';d.finished=null;paintLiveTrainer();
+  try{
+    const r=await liveApi('trainer-search?q='+encodeURIComponent(q)+(d.appid?'&appid='+encodeURIComponent(d.appid):''));
+    if(model.dialog!==d)return;
+    d.rows=Array.isArray(r.results)?r.results:[];d.tried=Array.isArray(r.tried)?r.tried:null;
+    event('info','修改器','搜索「'+q+'」命中 '+d.rows.length+' 个结果。');
+  }catch(err){if(model.dialog!==d)return;d.error=err.message;event('error','修改器',err.message);}
+  finally{d.loading=false;}
+  if(model.dialog===d)paintLiveTrainer();
+}
+async function loadTrainerDetail(d,url){
+  d.detailLoading=true;d.detailError='';d.detail=null;d.finished=null;paintLiveTrainer();
+  try{
+    const r=await liveApi('trainer-detail?url='+encodeURIComponent(url));
+    if(model.dialog!==d)return;
+    d.detail={url,title:r.title||'',version:r.version||'',downloads:Array.isArray(r.downloads)?r.downloads:[]};
+  }catch(err){if(model.dialog!==d)return;d.detailError=err.message;event('error','修改器',err.message);}
+  finally{d.detailLoading=false;}
+  if(model.dialog===d)paintLiveTrainer();
+}
+async function liveTrainerJob(d,jid){
+  if(!/^[a-f0-9]{12}$/i.test(String(jid)))throw Error('后台未返回有效任务编号。');
+  let failures=0;const until=Date.now()+30*60*1000;
+  while(Date.now()<until){
+    await new Promise(resolve=>setTimeout(resolve,700));let row;
+    try{row=await liveApi('job?id='+encodeURIComponent(jid));failures=0;}
+    catch(error){if(++failures>=3)throw Error('无法读取后台任务。任务可能仍在运行，请先检查再重试。');continue;}
+    d.done=Number(row.progress?.done)||0;d.total=Number(row.total)||0;
+    if(model.dialog===d)updateTrainerProgress(d);
+    if(row.state==='running')continue;
+    if(row.state!=='done')throw Error(row.error||'下载任务未完成。');
+    return row;
+  }
+  throw Error('等待超时，后台任务可能仍在运行。');
+}
+function startTrainerGet(d,url,pick,name){
+  const label=name||'修改器文件';
+  liveStep('下载修改器','修改器',async()=>{
+    d.job=label;d.done=0;d.total=0;d.finished=null;d.error='';paintLiveTrainer();
+    try{
+      const ticket=await liveApi('trainer-get',{url,pick});
+      const row=await liveTrainerJob(d,ticket.job);
+      for(const line of Array.isArray(row.log)?row.log:[])event('info','修改器',String(line));
+      d.finished='下载完成：'+label+'。';
+      event('ok','修改器','下载完成：'+label+'。');
+    }catch(err){d.error=err.message;event('error','修改器',err.message);}
+    finally{d.job=null;if(model.dialog===d)paintLiveTrainer();}
+    await loadTrainerList(d);
   });
 }
 
