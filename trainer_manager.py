@@ -437,6 +437,30 @@ _DETAIL_CACHE = {}
 DETAIL_TTL = 600  # 秒；同一详情页 10 分钟内不重复解析
 
 
+def _thecheatscript_detail(page_url):
+    """TheCheatScript：正文只有 MEGA 网盘链接（偶尔有直链附件）。
+
+    MEGA 的文件 key 与常规 /file/<id>#<key> 不同，实测解不开属性也解不开内容
+    （2026-12-13 用三条链接试了 ECB/CBC × 三种密钥切片，全部失败），
+    所以这里只负责把链接交出去，下载动作由浏览器完成。
+    """
+    html, _u = _get(page_url)
+    h = html.decode("utf-8", "replace")
+    m = re.search(r"<h1[^>]*>(.*?)</h1>", h, re.S)
+    title = re.sub(r"<[^>]+>", "", m.group(1)).strip() if m else ""
+    direct = list(dict.fromkeys(
+        re.findall(r'href="(https?://[^"]+\.(?:zip|rar|7z|ct|exe))"', h, re.I)))
+    mega = list(dict.fromkeys(re.findall(r'href="(https://mega\.nz/[^"]+)"', h)))
+    items = []
+    for link in direct:
+        items.append((os.path.basename(urllib.parse.unquote(link)), link, "file"))
+    for i, link in enumerate(mega, 1):
+        items.append((("MEGA 链接 %d" % i) if len(mega) > 1 else "MEGA 下载", link, "mega"))
+    return {"title": title, "version": "",
+            "downloads": items,
+            "note": "该来源放在 MEGA 网盘，点下载会打开浏览器，下载后放进 trainers/ 即可" if mega else ""}
+
+
 def _resolve(link, referer):
     """把一条 /downloads/ 链接解析成 (文件名, 最终直链, 类型)；失败返回 None。"""
     try:
@@ -467,9 +491,14 @@ def detail(page_url):
         return hit[1]
 
     host = urllib.parse.urlparse(page_url).netloc.lower()
+    if "thecheatscript.com" in host:
+        info = _thecheatscript_detail(page_url)
+        if info["downloads"]:
+            _DETAIL_CACHE[page_url] = (now, info)
+        return info
     if "flingtrainer.com" not in host:
-        # 聚合库里还有 TheCheatScript / XiaoXing / 论坛等来源，各自页面结构不同，
-        # 目前只有解析不了的提示，不要假装能下。
+        # 聚合库里还有 XiaoXing / 论坛 / B 站等来源，页面结构各不相同，
+        # 没有对应解析器就照实说，不要假装能下。
         return {"title": "", "version": "", "downloads": [],
                 "note": "该来源（%s）暂不支持自动下载" % (host or "未知")}
 
@@ -540,6 +569,12 @@ def fetch(page_url, outdir, pick=0, progress=None):
     if not info["downloads"]:
         raise RuntimeError(info.get("note") or "详情页里没找到可下载的文件")
     name, url, kind = info["downloads"][pick] if len(info["downloads"]) > pick else info["downloads"][0]
+    if kind == "mega":
+        try:
+            os.startfile(url)
+        except OSError:
+            pass
+        raise RuntimeError("已用浏览器打开 MEGA 链接；下载完把文件放进 trainers/ 即可")
     os.makedirs(outdir, exist_ok=True)
     base = re.sub(r"\.(zip|rar|7z|exe)$", "", name, flags=re.I)
     folder = os.path.join(outdir, base)
