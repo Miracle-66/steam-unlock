@@ -215,6 +215,14 @@ def _match(rows, query, limit):
         words = hay.split()
         if all(t in hay or _acronym_hit(t, words) for t in tokens):
             hits.append((len(words), len(hay), title, url))
+    if not hits:
+        # 兜底：去掉空格再比一次。中文夹数字时归一化会在中间补空格
+        # （「赛博朋克2077」->「赛博朋克 2077」），逐词匹配就对不上了。
+        compact = _norm(query).replace(" ", "")
+        if compact:
+            for title, url in rows:
+                if compact in _norm(title).replace(" ", ""):
+                    hits.append((0, len(title), title, url))
     hits.sort()
     return [(t, u) for _n, _l, t, u in hits[:limit]]
 
@@ -227,40 +235,119 @@ _GCM = None
 _GCM_LOCK = threading.Lock()
 
 
+GCM_API = "https://gamezonelabs.com/api/data/gcm"
+GCM_REMOTE_TTL = 12 * 3600
+_GCM_REMOTE = None
+
+
+def _remote_cache_path():
+    base = os.path.dirname(CACHE_FILE) if CACHE_FILE else ""
+    if not base:
+        base = os.path.join(os.path.expanduser("~"), ".workbuddy", "steam-manifest-cli")
+    return os.path.join(base, "gcm-trainers.json")
+
+
+def _parse_remote(payload):
+    rows = payload.get("trainers") if isinstance(payload, dict) else payload
+    out = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        title = str(row.get("game_name") or "").strip()
+        url = str(row.get("official_url") or "").strip()
+        if not title or not url.startswith("http"):
+            continue
+        out.append((title, url, str(row.get("origin") or ""),
+                    str(row.get("version") or ""), str(row.get("zhName") or "").strip()))
+    return out
+
+
+def _gcm_remote():
+    """gamezonelabs 的公开目录（约 4200 条，带中文名）。
+
+    12 小时刷新一次；拉取失败就用磁盘上的旧缓存，再不行返回空，不影响本地库。
+    """
+    global _GCM_REMOTE
+    now = time.time()
+    if _GCM_REMOTE and now - _GCM_REMOTE[0] < GCM_REMOTE_TTL:
+        return _GCM_REMOTE[1]
+    path = _remote_cache_path()
+    rows = []
+    fresh = os.path.isfile(path) and now - os.path.getmtime(path) < GCM_REMOTE_TTL
+    if fresh:
+        try:
+            with open(path, encoding="utf-8") as f:
+                rows = _parse_remote(json.load(f))
+        except (OSError, ValueError):
+            rows = []
+    if not rows:
+        try:
+            body, _u = _get(GCM_API)
+            payload = json.loads(body.decode("utf-8", "replace"))
+            rows = _parse_remote(payload)
+            if rows:
+                tmp = path + ".tmp"
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(payload, f, ensure_ascii=False)
+                os.replace(tmp, path)
+        except Exception:
+            if os.path.isfile(path):
+                try:
+                    with open(path, encoding="utf-8") as f:
+                        rows = _parse_remote(json.load(f))
+                except (OSError, ValueError):
+                    rows = []
+    _GCM_REMOTE = (now, rows)
+    return rows
+
+
 def _gcm_index():
-    """返回 [(标题, 详情页 URL, 来源, 版本)]；读不到返回空列表。"""
+    """本地 GCM 库 + gamezonelabs 公开目录，返回 [(标题, URL, 来源, 版本, 中文名)]。"""
     global _GCM
     with _GCM_LOCK:
+        stamp = 0
+        local = []
         try:
             stamp = max(os.path.getmtime(os.path.join(GCM_DB_DIR, f))
                         for f in os.listdir(GCM_DB_DIR) if f.endswith(".json"))
+            for name in sorted(os.listdir(GCM_DB_DIR)):
+                if not name.endswith(".json") or name == "translations.json":
+                    continue
+                try:
+                    with open(os.path.join(GCM_DB_DIR, name), encoding="utf-8") as f:
+                        data = json.load(f)
+                except (OSError, ValueError):
+                    continue
+                if not isinstance(data, list):
+                    continue
+                origin = name[:-5]
+                for row in data:
+                    if not isinstance(row, dict):
+                        continue
+                    title = str(row.get("game_name") or "").strip()
+                    url = str(row.get("official_url") or "").strip()
+                    if not title or not url.startswith("http"):
+                        continue
+                    local.append((title, url, str(row.get("origin") or origin),
+                                  str(row.get("version") or ""), ""))
         except OSError:
-            return []
-        if _GCM and _GCM[0] == stamp:
+            local = []
+
+        remote = _gcm_remote()
+        key_stamp = (stamp, len(remote))
+        if _GCM and _GCM[0] == key_stamp:
             return _GCM[1]
-        rows = []
-        for name in sorted(os.listdir(GCM_DB_DIR)):
-            if not name.endswith(".json") or name == "translations.json":
+
+        merged, seen = [], set()
+        for title, url, origin, version, zh in remote + local:
+            key = (title.casefold(), origin)
+            if key in seen:
                 continue
-            try:
-                with open(os.path.join(GCM_DB_DIR, name), encoding="utf-8") as f:
-                    data = json.load(f)
-            except (OSError, ValueError):
-                continue
-            if not isinstance(data, list):
-                continue
-            origin = name[:-5]
-            for row in data:
-                if not isinstance(row, dict):
-                    continue
-                title = str(row.get("game_name") or "").strip()
-                url = str(row.get("official_url") or "").strip()
-                if not title or not url.startswith("http"):
-                    continue
-                rows.append((title, url, str(row.get("origin") or origin),
-                             str(row.get("version") or "")))
-        _GCM = (stamp, rows)
-        return rows
+            seen.add(key)
+            merged.append((title, url, origin, version, zh))
+        _GCM = (key_stamp, merged)
+        return merged
 
 
 _ZH = None
@@ -328,10 +415,10 @@ def search(query, limit=10):
     if gcm:
         zh = _zh_lookup()
         pool = []
-        for title, url, _o, _v in gcm:
-            cn = zh.get(_norm(title))
-            if cn:
-                pool.append((cn, url))
+        for title, url, _o, _v, cn in gcm:
+            name = cn or zh.get(_norm(title))
+            if name:
+                pool.append((name, url))
             pool.append((title, url))
         extra = _match(pool, query, limit * 3)
         if extra:
