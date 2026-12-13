@@ -37,6 +37,7 @@ import urllib.error
 import urllib.request
 import uuid
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, urlencode
@@ -587,8 +588,11 @@ def list_added():
             appid = m.group(1)
             seen.add(appid)
             info = inspect(appid)
-            if not info.get("name"):
-                info["name"] = names.get(appid) or ""
+            cached_name = names.get(appid) or ""
+            # acf 里是 Steam 的官方名（常为英文），缓存里有中文名时用中文
+            if not info.get("name") or (cached_name and _has_cjk(cached_name)
+                                        and not _has_cjk(info.get("name"))):
+                info["name"] = cached_name or info.get("name") or ""
             info["cover"] = cover_file(appid)
             rows.append(info)
     rows.sort(key=lambda r: -(r.get("mtime") or 0))
@@ -666,6 +670,11 @@ def trainer_search(kw, appid=""):
     return tried, results
 
 
+def _has_cjk(text):
+    """名称里有没有中日韩字符——用来判断「这个中文名是不是比缓存里的英文名更好」。"""
+    return bool(re.search(r"[\u4e00-\u9fff]", str(text or "")))
+
+
 def fetch_meta(appids, limit=12):
     """给列表补名称和封面：查 Steam 商店接口，名称记进 state，封面落到本地缓存。
 
@@ -679,31 +688,40 @@ def fetch_meta(appids, limit=12):
         st = {}
     names = st.get("names") if isinstance(st.get("names"), dict) else {}
     dirty = False
+    todo = []
     for appid in list(appids or [])[:limit]:
         appid = str(appid).strip()
         if not re.fullmatch(r"\d+", appid):
             continue
-        info = {"name": names.get(appid) or "", "cover": cover_file(appid)}
-        if not info["name"] or not info["cover"]:
-            try:
-                status, body = engine.http_get(
-                    "%s?appids=%s&l=schinese&cc=cn" % (STORE_API, appid),
-                    timeout=15, retries=1, quiet=True)
-                data = {}
-                if status == 200:
-                    data = (json.loads(body.decode("utf-8", "replace"))
-                            .get(appid) or {})
-                if data.get("success") and isinstance(data.get("data"), dict):
-                    d = data["data"]
-                    if not info["name"] and d.get("name"):
-                        info["name"] = str(d["name"]).strip()
-                        names[appid] = info["name"]
-                        dirty = True
-                    if not info["cover"] and d.get("header_image"):
-                        info["cover"] = _save_cover(appid, d["header_image"])
-            except Exception:
-                pass
+        cached = names.get(appid) or ""
+        info = {"name": cached, "cover": cover_file(appid)}
         out[appid] = info
+        # 名字是英文但商店可能有中文时，也去问一次（缓存里英文名不会自己变成中文）
+        if not info["cover"] or not cached or not _has_cjk(cached):
+            todo.append(appid)
+
+    if todo:
+        # 先批量取名字与封面地址（商店接口支持一次 20 个），再并发下载图片。
+        # 之前是每个游戏一次请求 + 串行下图，30 多个游戏要等半分钟。
+        details = _store_appdetails(todo)
+        pending_cover = []
+        for appid in todo:
+            info = out[appid]
+            d = details.get(appid) or {}
+            name = str(d.get("name") or "").strip()
+            old = names.get(appid) or ""
+            if name and (not old or (not _has_cjk(old) and _has_cjk(name))):
+                info["name"] = name
+                names[appid] = name
+                dirty = True
+            if d.get("header_image") and not info["cover"]:
+                pending_cover.append((appid, d["header_image"]))
+        if pending_cover:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                for (appid, _u), saved in zip(
+                        pending_cover, pool.map(lambda it: _save_cover(*it), pending_cover)):
+                    if saved:
+                        out[appid]["cover"] = saved
     if dirty:
         try:
             st["names"] = names

@@ -508,8 +508,8 @@ function paintLiveTrainer(){
   const typed=$('uTrainerQuery');if(typed)d.query=typed.value;
   $('dialogTitle').textContent='修改器';
   const busy=Boolean(d.job)||d.loading||d.detailLoading;
-  let html='<p class="u-client-note">来源 flingtrainer.com 的公开页面，文件保存到程序目录的 trainers/，压缩包会自动解压。修改器是第三方可执行文件，运行前请自行确认来源。</p>'
-    +`<form id="uTrainerForm" class="u-search-form"><label class="search-field">${ico('search')}<input id="uTrainerQuery" type="search" autocomplete="off" maxlength="180" placeholder="游戏名称" aria-label="搜索修改器" value="${esc(d.query||'')}" ${d.job?'disabled':''}></label><button type="submit" class="btn primary" ${busy||!(d.query||'').trim()?'disabled':''}>${ico('search')}搜索</button></form>`;
+  let html='<p class="u-client-note">索引来自 gamezonelabs 公开目录与本地 GCM 库，支持中英文；风灵系直接下载到 trainers/，TheCheatScript 的文件在 MEGA，会打开浏览器。修改器是第三方可执行文件，运行前请自行确认来源。</p>'
+    +`<form id="uTrainerForm" class="u-search-form"><label class="search-field">${ico('search')}<input id="uTrainerQuery" type="search" autocomplete="off" maxlength="180" placeholder="游戏名称（中英文都行）" aria-label="搜索修改器" value="${esc(d.query||'')}" ${d.job?'disabled':''}></label><button type="submit" class="btn primary" ${busy?'disabled':''}>${ico('search')}搜索</button></form>`;
   if(d.loading)html+=`<div class="u-env-note u-busy">${ico('loader')} 正在搜索修改器…</div>`;
   else if(d.error)html+=`<div class="u-env-note u-note-warn">${ico('warning')} ${esc(d.error)}</div>`;
   else if(d.job)html+=`<div class="u-env-note u-busy">${ico('loader')} 正在下载：${esc(d.job)} <span class="mono" id="uTrainerProgress">${trainerPercent(d)}%</span></div><div class="u-live-progress"><i id="uTrainerBar" style="width:${trainerPercent(d)}%"></i></div>`;
@@ -537,7 +537,9 @@ function paintLiveTrainer(){
   if(keep)$(keep)?.focus({preventScroll:true});
 }
 async function runTrainerSearch(d){
-  const q=(d.query||'').trim();if(!q||d.loading||d.job)return;
+  const q=(d.query||'').trim();
+  if(!q){notice('先输入游戏名称，中英文都可以。');const box=$('uTrainerQuery');if(box)box.focus();return;}
+  if(d.loading||d.job)return;
   d.loading=true;d.error='';d.rows=null;d.tried=null;d.detail=null;d.detailError='';d.finished=null;paintLiveTrainer();
   try{
     const r=await liveApi('trainer-search?q='+encodeURIComponent(q)+(d.appid?'&appid='+encodeURIComponent(d.appid):''));
