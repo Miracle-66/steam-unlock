@@ -341,6 +341,41 @@ def main():
     code, body = call("POST", "/api/dlc-apply", {"appid": "abc", "dlc": ["3000001"]})
     check("非法 App ID 被拒", code == 400, body.get("error"))
 
+    import io as _io
+    import zipfile as _zip
+
+    buf = _io.BytesIO()
+    with _zip.ZipFile(buf, "w") as z:
+        z.writestr("100040.lua", "addappid(100040)\n")
+        z.writestr("100041_1234567890123456780.manifest", b"\xd0\x17\xf6q" + b"0" * 64)
+    req = urllib.request.Request(BASE + "/api/import?name=pkg.zip", data=buf.getvalue(),
+                                 method="POST")
+    req.add_header("Content-Type", "application/octet-stream")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        body = json.loads(r.read().decode("utf-8"))
+    lua_path = os.path.join(FAKE_STEAM, "config", "lua", "100040.lua")
+    man_path = os.path.join(FAKE_STEAM, "depotcache", "100041_1234567890123456780.manifest")
+    check("导入 zip 生成 lua 与清单",
+          bool(body.get("ok")) and os.path.isfile(lua_path) and os.path.isfile(man_path),
+          body.get("message"))
+
+    req = urllib.request.Request(BASE + "/api/import?name=one.lua",
+                                 data=b"addappid(100042)\n", method="POST")
+    with urllib.request.urlopen(req, timeout=30) as r:
+        body = json.loads(r.read().decode("utf-8"))
+    check("导入单个 lua", body.get("source") == "lua"
+          and os.path.isfile(os.path.join(FAKE_STEAM, "config", "lua", "100042.lua")),
+          body.get("message"))
+
+    rejected = False
+    try:
+        req = urllib.request.Request(BASE + "/api/import?name=x.bin",
+                                     data=b"\x00\x01\x02\x03", method="POST")
+        urllib.request.urlopen(req, timeout=10)
+    except urllib.error.HTTPError as error:
+        rejected = error.code == 400
+    check("导入认不出的文件被拒", rejected)
+
     bad = RESULTS.count(False)
     print("=" * 46)
     print("PASS %d / FAIL %d" % (len(RESULTS) - bad, bad))

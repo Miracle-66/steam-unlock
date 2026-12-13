@@ -36,6 +36,7 @@ import time
 import urllib.error
 import urllib.request
 import uuid
+import zipfile
 from contextlib import redirect_stdout
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, urlencode
@@ -966,6 +967,140 @@ def merge_dlc_text(text, appid, ids, mode="add"):
     if not body.endswith("\n"):
         body += "\n"
     return body, added, removed
+
+
+IMPORT_MAX = 64 * 1024 * 1024
+IMPORT_ENTRIES = 800
+LUA_NAME_RE = re.compile(r"^(\d{1,12})\.lua$", re.I)
+MANIFEST_NAME_RE = re.compile(r"^(\d{1,12})_(\d+)\.manifest$", re.I)
+
+
+def _import_targets():
+    """导入落点：lua 放 config/lua（首选项），清单放 depotcache。"""
+    lua_dir = engine.LUA_DIR_OST
+    depot_dir = engine.DEFAULT_DIR
+    return lua_dir, depot_dir
+
+
+def _write_with_backup(path, data, stamp):
+    """有旧文件就先备份成 .bak-<时间戳>，再原子覆盖。返回备份路径（无旧文件为空串）。"""
+    backup = ""
+    if os.path.isfile(path):
+        with open(path, "rb") as f:
+            old = f.read()
+        if old == data:
+            return ("", False)
+        backup = "%s.bak-%s" % (path, stamp)
+        with open(backup, "wb") as f:
+            f.write(old)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    library_packages.atomic_write(path, data)
+    return (backup, True)
+
+
+def import_package(data, filename=""):
+    """识别外部包（zip / 单个 lua），写进 config/lua 与 depotcache。
+
+    目前认得的形态，按内容判断而不是只看扩展名：
+      · zip 里混着 <appid>.lua 与 <depot>_<gid>.manifest（Walftech / Hub 这类导出包）
+      · 单个 .lua 文件
+      · zip 里带目录前缀（config/lua/…、depotcache/…、steam_settings/…）也只取文件名
+    其它条目一律跳过并在结果里列出来，不猜。
+    """
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        raise ValueError("文件是空的")
+    if len(data) > IMPORT_MAX:
+        raise ValueError("文件超过 %d MB" % (IMPORT_MAX // 1048576))
+
+    luas, manifests, skipped = [], [], []
+    is_zip = data[:2] == b"PK"
+    if is_zip:
+        try:
+            zf = zipfile.ZipFile(io.BytesIO(data))
+        except zipfile.BadZipFile as error:
+            raise ValueError("不是有效的 zip：%s" % error)
+        items = [i for i in zf.infolist() if not i.filename.endswith("/")]
+        if len(items) > IMPORT_ENTRIES:
+            raise ValueError("压缩包里条目太多（%d），只支持 %d 个以内" % (len(items), IMPORT_ENTRIES))
+        for item in items:
+            base = os.path.basename(item.filename.replace("\\", "/"))
+            if not base or base.startswith("."):
+                continue
+            low = base.lower()
+            if low.endswith(".lua"):
+                luas.append((base, zf.read(item)))
+            elif low.endswith(".manifest") and MANIFEST_NAME_RE.match(base):
+                manifests.append((base, zf.read(item)))
+            elif low.endswith(".manifest"):
+                skipped.append("%s（清单名不是 <depot>_<gid>.manifest）" % base)
+            elif "__macosx" in item.filename.lower() or low == ".ds_store":
+                continue
+            else:
+                skipped.append(base)
+    else:
+        low = (filename or "").lower()
+        try:
+            text = data.decode("utf-8-sig")
+        except UnicodeError:
+            raise ValueError("既不是 zip，也不是 UTF-8 文本的 lua")
+        base = os.path.basename(filename or "import.lua")
+        if not (low.endswith(".lua") or "addappid" in text):
+            raise ValueError("认不出这个文件：既不是 zip，也不像 lua")
+        if not LUA_NAME_RE.match(base):
+            m = re.search(r"addappid\s*\(\s*(\d{1,12})", text)
+            if not m:
+                raise ValueError("lua 里找不到 addappid(<appid>)")
+            base = "%s.lua" % m.group(1)
+        luas.append((base, data))
+
+    if not luas and not manifests:
+        raise ValueError("包里没有可导入的 lua 或清单；跳过了：%s" % ("、".join(skipped[:5]) or "无"))
+
+    lua_dir, depot_dir = _import_targets()
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    out_lua, out_manifest = [], []
+
+    for base, blob in luas:
+        m = LUA_NAME_RE.match(base)
+        if not m:
+            skipped.append(base)
+            continue
+        appid = m.group(1)
+        try:
+            text = blob.decode("utf-8-sig")
+        except UnicodeError:
+            skipped.append("%s（不是 UTF-8）" % base)
+            continue
+        if not re.search(r"addappid\s*\(\s*%s\s*[,)]" % re.escape(appid), text):
+            skipped.append("%s（缺少 addappid(%s)）" % (base, appid))
+            continue
+        problem = lua_balance_problem(text)
+        if problem:
+            skipped.append("%s（%s）" % (base, problem))
+            continue
+        path = os.path.join(lua_dir, "%s.lua" % appid)
+        backup, changed = _write_with_backup(path, text.replace("\r\n", "\n").encode("utf-8"), stamp)
+        if changed:
+            record_ownership(path, "lua", original=backup, appid=appid)
+        out_lua.append({"appid": appid, "path": path, "backup": backup, "changed": changed})
+
+    for base, blob in manifests:
+        m = MANIFEST_NAME_RE.match(base)
+        path = os.path.join(depot_dir, base)
+        backup, changed = _write_with_backup(path, blob, stamp)
+        if changed:
+            record_ownership(path, "manifest", original=backup, appid=m.group(1))
+        out_manifest.append({"name": base, "path": path, "backup": backup,
+                             "changed": changed, "size": len(blob)})
+
+    total = len(out_lua) + len(out_manifest)
+    if not total:
+        raise ValueError("没有可导入的内容；跳过：%s" % ("、".join(skipped[:5]) or "无"))
+    return {"ok": True, "source": "zip" if is_zip else "lua", "filename": filename,
+            "lua": out_lua, "manifests": out_manifest, "skipped": skipped,
+            "message": "已导入 %d 个文件（lua %d、清单 %d）%s"
+                       % (total, len(out_lua), len(out_manifest),
+                          "；重启 Steam 后生效" if out_lua else "")}
 
 
 def dlc_apply(appid, ids, mode="add"):
@@ -2073,6 +2208,32 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "来源不被允许"}, 403)
         u = urlparse(self.path)
         p = u.path
+        if p == "/api/import":
+            # 整包上传：直接读原始字节，不走 JSON
+            try:
+                n = int(self.headers.get("Content-Length") or 0)
+            except (TypeError, ValueError):
+                n = 0
+            if n <= 0:
+                return self._json({"error": "没有收到文件"}, 400)
+            if n > IMPORT_MAX:
+                return self._json({"error": "文件超过 %d MB" % (IMPORT_MAX // 1048576)}, 413)
+            name = (urlparse(self.path).query and
+                    urllib.parse.parse_qs(u.query).get("name", [""])[0]) or \
+                   self.headers.get("X-Filename") or ""
+            if configuration_busy():
+                return self._json({"error": "游戏准备任务正在运行，请完成后再导入"}, 409)
+            try:
+                data = self.rfile.read(n)
+            except OSError as error:
+                return self._json({"error": "读取上传内容失败：%s" % error}, 500)
+            try:
+                return self._json(import_package(data, name))
+            except ValueError as error:
+                return self._json({"error": str(error)}, 400)
+            except OSError as error:
+                return self._json({"error": "写入失败：%s" % error}, 500)
+
         b = self._body()
         if not isinstance(b, dict) or b.get("_oversized"):
             return self._json({"error": "请求格式无效或文件超过 8 MB"}, 413)

@@ -59,7 +59,48 @@ function paintLiveKey(){
   $('dialogTitle').textContent='ManifestHub Key';$('dialogBody').innerHTML=`<p class="u-client-note">当前状态：${keyText()}。Key 仅保存到本地服务。</p><form id="uLiveKeyForm"><label for="uRealKey">API Key</label><div class="u-key-row"><input type="password" id="uRealKey" class="input-text" required maxlength="76" pattern="[0-9a-fA-F]{76}" autocomplete="off" ${model.busy?'disabled':''}><a class="text-link" href="https://manifesthub2.filegear-sg.me/" target="_blank" rel="noopener noreferrer">没有 Key？到 ManifestHub 免费获取</a></div><div class="dialog-actions"><button class="btn primary" type="submit" ${model.busy?'disabled':''}>验证并保存</button></div></form>`;}
 function liveFolderForm(){
   $('dialogTitle').textContent='设置 Steam 目录';$('dialogBody').innerHTML=`<form id="uLivePathForm"><label for="uRealPath">包含 steam.exe 的安装文件夹</label><input class="input-text" type="text" id="uRealPath" required value="${esc(live.health?.steam_dir||'')}"><div class="dialog-actions"><button class="btn primary" type="submit">保存目录</button></div></form>`;}
+let _importInput = null;
+function pickImport(){
+  if(!_importInput){
+    _importInput = document.createElement('input');
+    _importInput.type = 'file';
+    _importInput.accept = '.zip,.lua';
+    _importInput.style.display = 'none';
+    _importInput.addEventListener('change', () => {
+      const file = _importInput.files && _importInput.files[0];
+      _importInput.value = '';
+      if (file) importFile(file);
+    });
+    document.body.appendChild(_importInput);
+  }
+  _importInput.click();
+}
+
+async function importFile(file){
+  if (model.busy) { notice('有任务在运行，等它结束再导入。'); return; }
+  if (file.size > 64 * 1024 * 1024) { notice('文件超过 64 MB，导入不了。'); return; }
+  try {
+    const resp = await fetch('/api/import?name=' + encodeURIComponent(file.name), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file
+    });
+    const data = await resp.json().catch(() => ({ error: '返回的不是 JSON（HTTP ' + resp.status + '）' }));
+    if (!resp.ok || data.error) { notice(data.error || ('导入失败：HTTP ' + resp.status)); return; }
+    const lines = [];
+    for (const x of data.lua || []) lines.push((x.changed ? '写入' : '未变') + ' lua ' + x.appid);
+    for (const x of data.manifests || []) lines.push((x.changed ? '写入' : '未变') + ' 清单 ' + x.name);
+    notice(data.message || ('已导入 ' + lines.length + ' 项'));
+    if (lines.length) event('info', '导入', lines.slice(0, 6).join('\n'));
+    if (data.skipped && data.skipped.length) event('warn', '导入', '跳过：' + data.skipped.slice(0, 5).join('、'));
+    await liveLibrary();
+  } catch (err) {
+    notice('导入失败：' + (err && err.message ? err.message : err));
+  }
+}
+
 function liveAction(name,b){
+  if(name==='import-file'){pickImport();return true;}
   if(name==='live-reload'){live.loading=true;live.error='';refreshGameCards();startLive();return true;}
   if(name==='key'){open('key-live');return true;}
   if(name==='detect-steam'){open('path-live');return true;}
