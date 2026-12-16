@@ -9,14 +9,18 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD_FILES = ('OpenSteamTool.dll', 'dwmapi.dll', 'xinput1_4.dll', 'steam.cfg',
-                 'steam_client_win64_2026_05.manifest')
-RUNTIME_WEBUI = ('index.html', 'app.css', 'icons.js', 'app.js', 'workspace.js', 'workbench.html')
+                 'steam_client_win64_2026_11.manifest')
+# 正式入口（workbench）+ 兼容旧入口（legacy）一起进 EXE。
+RUNTIME_WEBUI = ('workbench.html', 'workbench.live.js', 'legacy/index.html',
+                 'legacy/app.css', 'legacy/icons.js', 'legacy/app.js', 'legacy/workspace.js')
+LEGACY_ENTRY = 'webui/legacy/index.html'
+WORKBENCH_ENTRY = 'webui/workbench.html'
 
 
 def source_check():
     required = ['agent.py', 'app_web.py', 'steam_manifest_cli.py', 'steam_client.py',
                 'library_packages.py', 'community_sources.py', 'workshop_watch.py',
-                'trainer_manager.py', 'archive_game.py', 'fill_dlc.py',
+                'trainer_manager.py', 'tools/archive_game.py', 'tools/fill_dlc.py',
                 'SteamUnlock.spec', 'SteamUnlock.manifest', 'extension/icons/icon.ico',
                 'requirements-build.txt', 'build.bat', 'scripts/build_release.py']
     required += ['webui/' + name for name in RUNTIME_WEBUI]
@@ -26,7 +30,7 @@ def source_check():
             raise ValueError('缺少正式源码或资源：' + name)
         if path.suffix == '.py':
             compile(path.read_text(encoding='utf-8-sig'), str(path), 'exec')
-    html = (ROOT / 'webui/index.html').read_text(encoding='utf-8')
+    html = (ROOT / LEGACY_ENTRY).read_text(encoding='utf-8')
     refs = re.findall(r'(?:src|href)="(/webui/[^"?#]+)', html)
     for ref in refs:
         if not (ROOT / ref.lstrip('/')).is_file():
@@ -34,9 +38,9 @@ def source_check():
     if any(name in html for name in ('preview.js', 'preview-packages.js')):
         raise ValueError('正式入口不能加载演示适配器')
     for name in ('app.css', 'icons.js', 'app.js', 'workspace.js'):
-        if '/webui/' + name not in refs:
-            raise ValueError('正式入口未加载：' + name)
-    workbench = (ROOT / 'webui/workbench.html').read_text(encoding='utf-8')
+        if '/webui/legacy/' + name not in refs:
+            raise ValueError('旧版入口未加载：' + name)
+    workbench = (ROOT / WORKBENCH_ENTRY).read_text(encoding='utf-8')
     if 'startLive();' not in workbench or 'preview-packages.js' in workbench or 'connect-src \'self\'' not in workbench:
         raise ValueError('正式工作台未接入本地接口或误带预览适配器')
     for path in ROOT.glob('*.bat'):

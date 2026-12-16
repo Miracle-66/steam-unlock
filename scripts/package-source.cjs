@@ -12,8 +12,9 @@ function add(name) {
   if (!fs.statSync(file).isFile()) throw new Error('Missing source file: '+name);
   files.set(name.replaceAll('\\','/'), fs.readFileSync(file));
 }
-for (const name of ['agent.py','app_web.py','archive_game.py','fill_dlc.py','steam_client.py','steam_manifest_cli.py','trainer_manager.py','watch_manifest.py','workshop_watch.py','library_packages.py','community_sources.py','build.bat','start.bat','download_manifest.bat','update_all.bat','SteamUnlock.spec','SteamUnlock.manifest','README.md','待办.md','ARCHITECTURE.md','UPDATES.md','requirements-build.txt','.gitignore','.gitattributes']) add(name);
-for (const name of ['index.html','app.css','icons.js','app.js','workspace.js','preview.js','preview-packages.js','workbench.html','workbench.live.js']) add('webui/'+name);
+for (const name of ['agent.py','app_web.py','steam_client.py','steam_manifest_cli.py','trainer_manager.py','workshop_watch.py','library_packages.py','community_sources.py','build.bat','start.bat','download_manifest.bat','update_all.bat','SteamUnlock.spec','SteamUnlock.manifest','README.md','待办.md','ARCHITECTURE.md','UPDATES.md','requirements-build.txt','.gitignore','.gitattributes']) add(name);
+for (const name of ['tools/archive_game.py','tools/fill_dlc.py','tools/watch_manifest.py']) add(name);
+for (const name of ['workbench.html','workbench.live.js','legacy/index.html','legacy/app.css','legacy/icons.js','legacy/app.js','legacy/workspace.js','legacy/preview.js','legacy/preview-packages.js']) add('webui/'+name);
 for (const name of ['check_build.py','build_release.py','package-source.cjs','build-preview.cjs','build-workbench.cjs']) add('scripts/'+name);
 function walk(dir, accept, descend=()=>true) {
   for (const entry of fs.readdirSync(path.join(root,dir),{withFileTypes:true})) {
@@ -26,7 +27,7 @@ walk('docs', name=>/\.(md|png)$/i.test(name));
 walk('extension', name=>/\.(js|json|ico|png)$/i.test(name));
 walk('preview-shell', name=>/\.(cs|ps1|manifest|md|css|html|js)$/i.test(name),()=>false);
 walk('webui/workbench-src', name=>/\.(css|html|js|txt)$/i.test(name),()=>false);
-walk('_check', name=>/\.(py|cjs|ps1)$/i.test(name),()=>false);
+walk('_check', name=>/\.(py|cjs|ps1)$/i.test(name) && !/^_check\/archive\//.test(name),()=>false);
 // Only these explicit, synthetic Steam fixtures; do not include test profiles or caches.
 walk('_check/fakesteam', name=>/^_check\/fakesteam\/(?:config\/(?:lua|stplug-in)\/\d+\.lua|steamapps\/appmanifest_\d+\.acf|depotcache\/\d+_\d+\.manifest)$/.test(name),
   name=>/^(?:_check\/fakesteam\/config(?:\/(?:lua|stplug-in))?|_check\/fakesteam\/(?:steamapps|depotcache))$/.test(name));

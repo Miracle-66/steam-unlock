@@ -16,9 +16,16 @@ Steam Unlock 本地服务
   * 所有耗时任务走 job 队列，HTTP 立刻返回，前端轮询进度。
 
 启动：
-    python agent.py              正常启动并自动开浏览器
-    SU_NO_BROWSER=1 python agent.py   不自动开浏览器
+    python agent.py              正常启动并打开原生窗口（pywebview / Edge）
+    SU_NO_GUI=1 python agent.py  只跑 HTTP 服务，不开窗口
+    SU_NO_WINDOW=1 python agent.py  不开 pywebview，用默认浏览器打开页面
     SU_PORT=8737                 自定义端口
+
+正式入口 `webui/workbench.html`，兼容旧入口 `/legacy`（`webui/legacy/index.html`）。
+并发：所有改写 Steam 目录的操作共用 `CONFIG_LOCK`（`library_packages.LOCK`，
+可重入）；`configuration_busy()` 是外部（含测试）表达“忙”的唯一判定入口。
+来源：`_origin_ok()` 只放行回环同源、`https://store.steampowered.com` 与本仓库
+扩展的固定 ID（`EXTENSION_IDS`）。
 """
 
 import ctypes
@@ -102,6 +109,8 @@ CFG_BODY = ("BootStrapperInhibitAll=enable\r\n"
 JOBS = {}
 JOBS_LOCK = threading.Lock()
 _PROBE_CACHE = {"at": 0, "ok": None, "msg": ""}
+# 本仓库 extension/ 的固定扩展 ID（由 extension/manifest.json 的 key 派生）。
+EXTENSION_IDS = ("xntjcsuufvykyqoh",)
 
 
 # ------------------------------------------------------------------ 小工具
@@ -196,11 +205,85 @@ def key_status():
         ok, msg = probe_cached(key)
         out["valid"], out["msg"] = ok, msg
     else:
-        out["msg"] = "还没有设置 Key"
+        out["msg"] = "还没有设置 Key（可选：内核 1.5.8 会自行取清单）"
     return out
 
 
 # ------------------------------------------------------------- 内核安装
+
+MONITOR_README_URLS = (
+    "https://gh-proxy.com/https://raw.githubusercontent.com/huanyuejue/steam-monitor/main/README.md",
+    "https://raw.githubusercontent.com/huanyuejue/steam-monitor/main/README.md",
+)
+_SUPPORT = {"at": 0.0, "rows": []}
+SUPPORT_TTL = 6 * 3600
+_ROW_RE = re.compile(
+    r"^\|\s*(\d{7,12})\s*\|\s*(Stable|Beta)\s*\|([^|]*)\|"
+    r"[^|]*\(pattern/steamclient/([0-9a-f]{64})\.toml\)[^|]*\|"
+    r"[^|]*\(pattern/steamui/([0-9a-f]{64})\.toml\)", re.M)
+
+
+def _monitor_rows(force=False):
+    """从 steam-monitor 的 README 解析受支持客户端表：[{version, channel, updated, client, ui}]。"""
+    now = time.time()
+    if not force and _SUPPORT["rows"] and now - _SUPPORT["at"] < SUPPORT_TTL:
+        return _SUPPORT["rows"]
+    for url in MONITOR_README_URLS:
+        try:
+            code, body = engine.http_get(url, timeout=20, retries=1, quiet=True)
+            if code != 200:
+                continue
+            text = body.decode("utf-8", "replace")
+            rows = [{"version": m.group(1), "channel": m.group(2),
+                     "updated": m.group(3).strip(), "client": m.group(4),
+                     "ui": m.group(5)} for m in _ROW_RE.finditer(text)]
+            if rows:
+                _SUPPORT["rows"] = rows
+                _SUPPORT["at"] = now
+                return rows
+        except Exception:
+            continue
+    return _SUPPORT["rows"]
+
+
+def current_client():
+    """当前 Steam 客户端的版本号与两个 DLL 的 sha256。"""
+    root = engine.STEAM_DIR
+    out = {"version": "", "client": "", "ui": ""}
+    for key, name in (("client", "steamclient64.dll"), ("ui", "steamui.dll")):
+        path = os.path.join(root, name)
+        if os.path.isfile(path):
+            try:
+                out[key] = sha256_file(path)
+            except Exception:
+                pass
+    try:
+        with open(os.path.join(root, "package", "steam_client_win64.manifest"),
+                  encoding="utf-8", errors="replace") as f:
+            m = re.search(r'"version"\s+"(\d+)"', f.read(200000))
+        if m:
+            out["version"] = m.group(1)
+    except OSError:
+        pass
+    return out
+
+
+def kernel_support(force=False):
+    """内核能不能支持当前 Steam 客户端；同时给出最新受支持版本。"""
+    cur = current_client()
+    rows = _monitor_rows(force)
+    matched = next((r for r in rows if r["client"] and r["client"] == cur["client"]), None)
+    stable = [r for r in rows if r["channel"] == "Stable"]
+    return {
+        "current": cur,
+        "supported": bool(matched),
+        "matched": matched,
+        "count": len(rows),
+        "latest_stable": max(stable, key=lambda r: int(r["version"])) if stable else None,
+        "latest": max(rows, key=lambda r: int(r["version"])) if rows else None,
+        "checked": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+
 
 def kernel_state():
     """返回内核是否已就位，以及和 payload 里的版本是否一致。"""
@@ -233,7 +316,18 @@ def kernel_state():
 
 
 def install_kernel(write_cfg=True, close_steam=False):
-    """把内核复制进 Steam 根目录。返回步骤日志。"""
+    """把内核复制进 Steam 根目录。返回步骤日志。
+
+    整个安装（含杀 Steam）在 CONFIG_LOCK 内，且有其它改动 Steam 目录的操作在跑时拒绝。
+    """
+    with CONFIG_LOCK:
+        if configuration_busy():
+            return False, ["有操作正在改写 Steam 目录，请完成后再安装内核。"]
+        return _install_kernel(write_cfg=write_cfg, close_steam=close_steam)
+
+
+def _install_kernel(write_cfg=True, close_steam=False):
+    """把内核复制进 Steam 根目录。调用方需持有 CONFIG_LOCK。返回步骤日志。"""
     steps = []
     root = engine.STEAM_DIR
     if not engine._looks_like_steam(root):
@@ -288,7 +382,22 @@ def install_kernel(write_cfg=True, close_steam=False):
                                 unbacked=bool(existed and not original)):
             steps.append("[警告] 未能记录 %s 的归属信息，净化时不会处理它" % name)
 
+    freeze_ok = True
     if write_cfg:
+        try:
+            sup = kernel_support()
+        except Exception:
+            sup = None
+        if sup and sup.get("count") and not sup.get("supported"):
+            freeze_ok = False
+            cur = sup.get("current") or {}
+            steps.append("[警告] 当前 Steam 客户端（%s / %s…）不在内核支持列表里，未冻结更新。"
+                         % (cur.get("version") or "未知版本", (cur.get("client") or "")[:12]))
+            lt = sup.get("latest_stable") or sup.get("latest") or {}
+            if lt:
+                steps.append("受支持的最新稳定版是 %s；请先让 Steam 更新，再重新安装内核并冻结。"
+                             % lt.get("version"))
+    if write_cfg and freeze_ok:
         cfg_path = os.path.join(root, CFG_NAME)
         try:
             old = ""
@@ -395,8 +504,11 @@ def inspect(appid):
 def new_job(appid, apikey):
     jid = uuid.uuid4().hex[:12]
     with JOBS_LOCK:
+        busy = any(job.get("state") == "running" and job.get("kind", "unlock") == "unlock"
+                   for job in JOBS.values())
         JOBS[jid] = {"id": jid, "appid": str(appid), "state": "running",
-                     "log": [], "summary": None, "error": None,
+                     "log": ["另有一个准备任务正在运行，已排队等待。"] if busy else [],
+                     "summary": None, "error": None,
                      "started": time.time(), "finished": None}
     threading.Thread(target=run_job, args=(jid, apikey, str(appid)),
                      daemon=True).start()
@@ -430,12 +542,15 @@ def run_job(jid, apikey, appid):
     buf = io.StringIO()
     try:
         with redirect_stdout(buf):
-            ok, msg = engine.probe_key(apikey)
-            if not ok:
-                raise RuntimeError("API Key 无效或已过期（%s）。请到面板更新 Key。" % msg)
+            ok_key, msg = (engine.probe_key(apikey) if apikey else (False, "未设置"))
+            lua_only = not ok_key
             print("开始处理 appid=%s" % appid)
-            with library_packages.LOCK:
-                engine.process_appid(apikey, appid, engine.DEFAULT_DIR, lua=True)
+            if lua_only:
+                print("[提示] 没有可用的 API Key（%s）：跳过本地清单下载，只写 lua；"
+                      "清单由内核在安装时向 20770407 取码。" % msg)
+            with CONFIG_LOCK:
+                engine.process_appid(apikey if ok_key else "", appid, engine.DEFAULT_DIR,
+                                     lua=True, lua_only=lua_only)
         log = [ln.rstrip() for ln in buf.getvalue().splitlines() if ln.strip()]
         _remember_name(appid, log)
         m = None
@@ -449,17 +564,19 @@ def run_job(jid, apikey, appid):
             raise RuntimeError("清单一个都没下到，通常是 Key 失效或该游戏无公开清单。")
         info = inspect(appid)
         if not info["lua"]:
-            raise RuntimeError("清单已下载，但本地配置未生成，请查看日志后重试。")
+            raise RuntimeError("处理完成，但本地 lua 配置未生成，请查看日志后重试。")
         try:
             for path in lua_files(appid):
                 record_ownership(path, "lua", appid=appid)
         except Exception:
             pass
         partial = done < total or any("查不到密钥" in ln for ln in log)
+        done_text = ("已写入 lua；在 Steam 里点安装时由内核补清单。" if lua_only
+                     else "准备完成，等待 Steam 刷新。")
         job["summary"] = {"ok": done, "total": total, "inspect": info,
                           "retry_target": appid,
                           "message": ("部分内容未就绪，请查看日志并重试。" if partial
-                                      else "准备完成，等待 Steam 刷新。"),
+                                      else done_text),
                           "elapsed": round(time.time() - job["started"], 1)}
         job["state"] = "partial" if partial else "done"
     except Exception as e:
@@ -535,8 +652,7 @@ def submit_unlock(target, apikey=None):
     key = (apikey or "").strip()
     if not key:
         key = (engine.load_state().get("apikey") or "").strip()
-    if not key:
-        return {"error": "还没有设置 API Key，请先在上方保存"}, 200
+    # 没装 Key 也放行：走「只写 lua」路径，清单由内核 OpenSteamTool 1.5.x 在安装时取码
     jid = new_job(appid, key)
     return {"job": jid, "appid": appid}, 200
 
@@ -545,9 +661,86 @@ def package_directories():
     return list(dict.fromkeys((engine.LUA_DIR_OST, engine.STPLUGIN_DIR)))
 
 
+def _package_route(p, b):
+    """社区候选 / 配置包路由的实现，供 Handler 与测试共用。"""
+    directories = package_directories()
+    backup = os.path.join(BASE_DIR, "backup", "game-config")
+    if p == "/api/community/search":
+        return community_sources.search(b.get("appid", ""), load_config().get("community_repos", []), directories)
+    if p == "/api/community/sources":
+        repos = community_sources.validate_custom(b.get("repos"))
+        cfg = load_config(); cfg["community_repos"] = repos
+        library_packages.atomic_write(CONFIG_FILE, json.dumps(cfg, ensure_ascii=False, indent=2).encode('utf-8'))
+        return {"ok":True, "sources":community_sources.sources(repos)}
+    if p == "/api/package/preview":
+        return library_packages.preview_package(b.get("data"), directories, engine.DEFAULT_DIR, b.get("filename", ""), b.get("appid", ""))
+    if p == "/api/package/community":
+        return community_sources.preview(b.get("candidate"), directories, engine.DEFAULT_DIR)
+    if p == "/api/package/undo":
+        return library_packages.undo_package(b.get("undo"), directories, engine.DEFAULT_DIR, backup)
+    if p == "/api/package/apply":
+        return library_packages.apply_package(b.get("token"), b.get("replace", False), directories, engine.DEFAULT_DIR, backup)
+    names = (engine.load_state() or {}).get("names") or {}
+    return library_packages.export_package(b.get("appids"), directories, engine.DEFAULT_DIR, names)
+
+
 def configuration_busy():
+    """是否真的有会改写 Steam 目录的操作在运行（准备任务 / 客户端 / 内核）。
+
+    测试会把这个函数替换成 Mock 来表达「忙」，所以所有写入口都走它判定。
+    """
+    return bool(_busy_reason())
+
+
+# 所有会改写 Steam 目录（lua / 清单 / 客户端 / 配置 / 内核）的操作共用这把可重入锁。
+# 入库任务在 library_packages.LOCK 下跑，所以这里直接复用它，读-改-写才能互斥。
+CONFIG_LOCK = library_packages.LOCK
+
+
+def _busy_reason():
     with JOBS_LOCK:
-        return any(job.get("state") == "running" and job.get("kind", "unlock") == "unlock" for job in JOBS.values())
+        if any(job.get("state") == "running" and job.get("kind", "unlock") == "unlock"
+               for job in JOBS.values()):
+            return "准备"
+    if _lock_held(CLIENT_OPERATION_LOCK):
+        return "客户端"
+    if _lock_held(INSTALL_LOCK):
+        return "内核"
+    return ""
+
+
+def _lock_held(lock):
+    """非阻塞探测锁是否被占用：先试 acquire(blocking=False)。
+
+    acquire 失败且是 threading.Lock 时退回 locked()；Mock 的 acquire 调用不记录返回值，
+    这里保守返回“被占用”以避免把真实占用误判为空闲。
+    """
+    fn = getattr(lock, "acquire", None)
+    if not callable(fn):
+        return False
+    try:
+        got = fn(blocking=False)
+    except TypeError:
+        got = None
+    except Exception:
+        got = False
+    if got is None:
+        probed = getattr(lock, "locked", None)
+        if callable(probed):
+            try:
+                probed = probed()
+            except Exception:
+                probed = None
+            if isinstance(probed, bool):
+                return probed
+        return True
+    if got:
+        try:
+            lock.release()
+        except Exception:
+            pass
+        return False
+    return True
 
 
 def diagnose_environment():
@@ -732,17 +925,26 @@ def fetch_meta(appids, limit=12):
 
 
 def search_games(query):
-    """名称通过 Steam 商店搜索；链接与 ID 先解析再补元数据。"""
+    """名称通过 Steam 商店搜索；链接与纯 App ID 先解析再补元数据。
+
+    只有「纯数字 App ID」或「明确的 Steam 链接」才跳过名称搜索；像 "Left 4 Dead 2"
+    这种标题里带数字的查询必须走商店搜索，不能被 extract_appid 的兜底正则误判成 appid。
+    """
     query = str(query or "").strip()
     if not query or len(query) > 200:
         raise ValueError("请输入不超过 200 字的游戏名称、Steam 链接或 App ID。")
-    appid = engine.extract_appid(query)
+    appid = ""
+    if query.isdigit() and 1 <= len(query) <= 12:
+        appid = query
+    elif "://" in query and ("steampowered.com" in query.lower()
+                             or "steamcommunity.com" in query.lower()):
+        appid = engine.extract_appid(query) or ""
+    if "://" in query and not appid:
+        raise ValueError("没有识别到游戏编号，请使用 Steam 游戏商店链接或名称。")
     if appid:
         meta = meta_rows([appid]).get(appid) or {}
         return [{"appid": appid, "name": meta.get("name") or "App ID " + appid,
                  "cover": meta.get("cover") or ""}]
-    if "://" in query:
-        raise ValueError("没有识别到游戏编号，请使用 Steam 游戏商店链接或名称。")
     status, body = engine.http_get(
         "https://store.steampowered.com/api/storesearch/?" + urlencode(
             {"term": query, "l": "schinese", "cc": "CN"}),
@@ -768,15 +970,18 @@ def remove_game(appid):
     if not re.fullmatch(r"\d+", appid):
         return False, ["appid 不合法：%s" % appid]
     removed = []
-    for d in (engine.LUA_DIR_OST, engine.STPLUGIN_DIR):
-        p = os.path.join(d, "%s.lua" % appid)
-        if not os.path.exists(p):
-            continue
-        try:
-            os.remove(p)
-        except Exception as e:
-            return False, ["删除 %s 失败：%s" % (p, e)]
-        removed.append(p)
+    with CONFIG_LOCK:
+        if configuration_busy():
+            return False, ["有操作正在改写 Steam 目录，请完成后再移除。"]
+        for d in (engine.LUA_DIR_OST, engine.STPLUGIN_DIR):
+            p = os.path.join(d, "%s.lua" % appid)
+            if not os.path.exists(p):
+                continue
+            try:
+                os.remove(p)
+            except Exception as e:
+                return False, ["删除 %s 失败：%s" % (p, e)]
+            removed.append(p)
     if not removed:
         return False, ["没有找到 appid %s 的 lua 文件" % appid]
     steps = ["已移除 appid %s" % appid]
@@ -874,32 +1079,38 @@ def lua_read(appid):
 
 
 def lua_write(appid, text, expected=None):
-    files = lua_files(appid)
-    if not files:
-        raise ValueError("没有找到 App ID %s 的 lua 文件" % appid)
-    if not isinstance(text, str) or not text.strip():
-        raise ValueError("内容不能为空")
-    with open(files[0], "rb") as f:
-        old = f.read()
-    body = text.replace("\r\n", "\n").replace("\r", "\n")
-    problem = lua_balance_problem(body)
-    if problem:
-        raise ValueError(problem)
-    if not re.search(r"addappid\(\s*%s\s*[,)]" % re.escape(str(appid)),
-                     library_packages.parsing_text(body)):
-        raise ValueError("缺少主游戏 addappid(%s)，保存后游戏库里会找不到它" % appid)
-    newline = "\r\n" if b"\r\n" in old else "\n"
-    data = newline.join(body.split("\n")).encode("utf-8")
-    if old.startswith(b"\xef\xbb\xbf"):
-        data = b"\xef\xbb\xbf" + data
-    if len(data) > LUA_MAX:
-        raise ValueError("Lua 配置不能超过 1 MB")
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    written = []
-    with library_packages.LOCK:
+    """写入 lua 的多个副本。
+
+    整个读-校验-写都在 CONFIG_LOCK 里完成，避免与入库任务的并发写入互相覆盖。
+    """
+    with CONFIG_LOCK:
+        files = lua_files(appid)
+        if not files:
+            raise ValueError("没有找到 App ID %s 的 lua 文件" % appid)
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("内容不能为空")
+        with open(files[0], "rb") as f:
+            old = f.read()
+        body = text.replace("\r\n", "\n").replace("\r", "\n")
+        problem = lua_balance_problem(body)
+        if problem:
+            raise ValueError(problem)
+        if not re.search(r"addappid\(\s*%s\s*[,)]" % re.escape(str(appid)),
+                         library_packages.parsing_text(body)):
+            raise ValueError("缺少主游戏 addappid(%s)，保存后游戏库里会找不到它" % appid)
+        newline = "\r\n" if b"\r\n" in old else "\n"
+        data = newline.join(body.split("\n")).encode("utf-8")
+        if old.startswith(b"\xef\xbb\xbf"):
+            data = b"\xef\xbb\xbf" + data
+        if len(data) > LUA_MAX:
+            raise ValueError("Lua 配置不能超过 1 MB")
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        written = []
         if expected is not None:
-            with open(files[0], "rb") as source:
-                current_text = source.read(LUA_MAX + 1).decode("utf-8-sig")
+            try:
+                current_text = old.decode("utf-8-sig")
+            except UnicodeError:
+                current_text = None
             if current_text != expected:
                 raise ValueError("Lua 已在其他位置修改，请重新打开后再保存。")
         for path in files:
@@ -1076,40 +1287,44 @@ def import_package(data, filename=""):
 
     lua_dir, depot_dir = _import_targets()
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    out_lua, out_manifest = [], []
+    out_lua, out_manifest, owned = [], [], []
 
-    for base, blob in luas:
-        m = LUA_NAME_RE.match(base)
-        if not m:
-            skipped.append(base)
-            continue
-        appid = m.group(1)
-        try:
-            text = blob.decode("utf-8-sig")
-        except UnicodeError:
-            skipped.append("%s（不是 UTF-8）" % base)
-            continue
-        if not re.search(r"addappid\s*\(\s*%s\s*[,)]" % re.escape(appid), text):
-            skipped.append("%s（缺少 addappid(%s)）" % (base, appid))
-            continue
-        problem = lua_balance_problem(text)
-        if problem:
-            skipped.append("%s（%s）" % (base, problem))
-            continue
-        path = os.path.join(lua_dir, "%s.lua" % appid)
-        backup, changed = _write_with_backup(path, text.replace("\r\n", "\n").encode("utf-8"), stamp)
-        if changed:
-            record_ownership(path, "lua", original=backup, appid=appid)
-        out_lua.append({"appid": appid, "path": path, "backup": backup, "changed": changed})
+    # 整个解析后的落盘阶段在 CONFIG_LOCK 内，和入库任务、DLC 写入互斥。
+    with CONFIG_LOCK:
+        for base, blob in luas:
+            m = LUA_NAME_RE.match(base)
+            if not m:
+                skipped.append(base)
+                continue
+            appid = m.group(1)
+            try:
+                text = blob.decode("utf-8-sig")
+            except UnicodeError:
+                skipped.append("%s（不是 UTF-8）" % base)
+                continue
+            if not re.search(r"addappid\s*\(\s*%s\s*[,)]" % re.escape(appid), text):
+                skipped.append("%s（缺少 addappid(%s)）" % (base, appid))
+                continue
+            problem = lua_balance_problem(text)
+            if problem:
+                skipped.append("%s（%s）" % (base, problem))
+                continue
+            path = os.path.join(lua_dir, "%s.lua" % appid)
+            backup, changed = _write_with_backup(path, text.replace("\r\n", "\n").encode("utf-8"), stamp)
+            if changed:
+                owned.append((path, "lua", backup, appid))
+            out_lua.append({"appid": appid, "path": path, "backup": backup, "changed": changed})
 
-    for base, blob in manifests:
-        m = MANIFEST_NAME_RE.match(base)
-        path = os.path.join(depot_dir, base)
-        backup, changed = _write_with_backup(path, blob, stamp)
-        if changed:
-            record_ownership(path, "manifest", original=backup, appid=m.group(1))
-        out_manifest.append({"name": base, "path": path, "backup": backup,
-                             "changed": changed, "size": len(blob)})
+        for base, blob in manifests:
+            m = MANIFEST_NAME_RE.match(base)
+            path = os.path.join(depot_dir, base)
+            backup, changed = _write_with_backup(path, blob, stamp)
+            if changed:
+                owned.append((path, "manifest", backup, m.group(1)))
+            out_manifest.append({"name": base, "path": path, "backup": backup,
+                                 "changed": changed, "size": len(blob)})
+    for path, kind, backup, appid in owned:
+        record_ownership(path, kind, original=backup, appid=appid)
 
     total = len(out_lua) + len(out_manifest)
     if not total:
@@ -1122,7 +1337,10 @@ def import_package(data, filename=""):
 
 
 def dlc_apply(appid, ids, mode="add"):
-    """只写授权：把选中的 DLC 加进（或注释掉）对应 lua，然后返回结果。"""
+    """只写授权：把选中的 DLC 加进（或注释掉）对应 lua，然后返回结果。
+
+    整个读-合并-写都在 CONFIG_LOCK 内，避免和入库任务同时改同一个 lua 时丢掉对方的行。
+    """
     appid = str(appid or "").strip()
     if not re.fullmatch(r"\d{1,12}", appid):
         raise ValueError("App ID 格式无效")
@@ -1134,26 +1352,27 @@ def dlc_apply(appid, ids, mode="add"):
         raise ValueError("一次最多处理 %d 个 DLC" % DLC_MAX)
     ids = [x for x in ids if x != appid]
 
-    files = lua_files(appid)
-    if files:
-        with open(files[0], "rb") as f:
-            text = f.read().decode("utf-8-sig")
-        new_text, added, removed = merge_dlc_text(text, appid, ids, mode)
-        if new_text == text:
-            return {"ok": True, "changed": False, "appid": appid, "mode": mode,
-                    "added": [], "removed": [], "files": [],
-                    "message": "内容没有变化"}
-        res = lua_write(appid, new_text)
-    else:
-        base_dir = package_directories()[0]
-        new_text, added, removed = merge_dlc_text("", appid, ids, mode)
-        path = os.path.join(base_dir, "%s.lua" % appid)
-        os.makedirs(base_dir, exist_ok=True)
-        with library_packages.LOCK:
+    with CONFIG_LOCK:
+        files = lua_files(appid)
+        if files:
+            with open(files[0], "rb") as f:
+                text = f.read().decode("utf-8-sig")
+            expected_text = text
+            new_text, added, removed = merge_dlc_text(text, appid, ids, mode)
+            if new_text == text:
+                return {"ok": True, "changed": False, "appid": appid, "mode": mode,
+                        "added": [], "removed": [], "files": [],
+                        "message": "内容没有变化"}
+            res = lua_write(appid, new_text, expected=expected_text)
+        else:
+            base_dir = package_directories()[0]
+            new_text, added, removed = merge_dlc_text("", appid, ids, mode)
+            path = os.path.join(base_dir, "%s.lua" % appid)
+            os.makedirs(base_dir, exist_ok=True)
             library_packages.atomic_write(path, new_text.encode("utf-8"))
-        record_ownership(path, "lua", appid=appid)
-        res = {"ok": True, "changed": True, "files": [{"path": path, "backup": ""}],
-               "message": "已创建 lua；重启 Steam 后生效"}
+            record_ownership(path, "lua", appid=appid)
+            res = {"ok": True, "changed": True, "files": [{"path": path, "backup": ""}],
+                   "message": "已创建 lua；重启 Steam 后生效"}
 
     res.update({"appid": appid, "mode": mode, "added": added, "removed": removed})
     return res
@@ -1217,16 +1436,19 @@ def start_client_restore(freeze_updates=False):
     if not CLIENT_OPERATION_LOCK.acquire(blocking=False):
         raise ValueError("已有 Steam 客户端操作正在运行。")
     try:
-        root = engine.STEAM_DIR
-        if freeze_updates:
-            if not engine._looks_like_steam(root):
-                raise ValueError("没有找到有效的 Steam 安装目录。")
-            if steam_running():
-                raise ValueError("请先完全退出 Steam，再确认回退。")
-            target = steam_client.target_info(PAYLOAD) or {}
-            if target.get("version") != PINNED_CLIENT_VERSION:
-                raise ValueError("安装包未包含指定的 2026 年 5 月 22 日客户端清单。")
-            check_update_config(root)
+        with CONFIG_LOCK:
+            if _busy_reason() in ("准备", "内核"):
+                raise ValueError("有操作正在改写 Steam 目录，请完成后再回退客户端。")
+            if freeze_updates:
+                root = engine.STEAM_DIR
+                if not engine._looks_like_steam(root):
+                    raise ValueError("没有找到有效的 Steam 安装目录。")
+                if steam_running():
+                    raise ValueError("请先完全退出 Steam，再确认回退。")
+                target = steam_client.target_info(PAYLOAD) or {}
+                if target.get("version") != PINNED_CLIENT_VERSION:
+                    raise ValueError("安装包未包含指定的 2026 年 5 月 22 日客户端清单。")
+                check_update_config(root)
         with JOBS_LOCK:
             JOBS[jid] = job
         threading.Thread(target=_run_client, args=(job, root, freeze_updates), daemon=True).start()
@@ -1251,6 +1473,7 @@ def check_update_config(root):
 
 
 def _run_client(job, root, freeze_updates=False):
+    started = False
     try:
         def before_apply():
             if steam_running():
@@ -1268,6 +1491,7 @@ def _run_client(job, root, freeze_updates=False):
         steam_client.run_restore(job, root, PAYLOAD, CLIENT_BACKUP, CLIENT_CACHE,
                                  before_apply=before_apply if freeze_updates else None,
                                  after_apply=after_apply if freeze_updates else None)
+        started = True
     finally:
         job["finished"] = time.time()
         CLIENT_OPERATION_LOCK.release()
@@ -1275,8 +1499,11 @@ def _run_client(job, root, freeze_updates=False):
 
 def rollback_client():
     """把最近一次客户端备份覆盖回去。"""
-    return steam_client.rollback(steam_client.latest_backup(CLIENT_BACKUP),
-                                 engine.STEAM_DIR)
+    with CONFIG_LOCK:
+        if configuration_busy():
+            return False, ["有操作正在改写 Steam 目录，请完成后再回滚。"]
+        return steam_client.rollback(steam_client.latest_backup(CLIENT_BACKUP),
+                                     engine.STEAM_DIR)
 
 
 # ------------------------------------------------------------------ 修改器
@@ -1454,10 +1681,11 @@ def cleanup_plan(keep_lua=True):
         blocked.append("没有找到有效的 Steam 安装目录。")
     if steam_running():
         blocked.append("Steam 正在运行，请先完全退出 Steam。")
-    if CLIENT_OPERATION_LOCK.locked():
-        blocked.append("已有 Steam 客户端操作正在运行。")
-    if configuration_busy():
-        blocked.append("游戏准备任务正在运行，请完成后再净化。")
+    mutating = _busy_reason()
+    if mutating:
+        blocked.append("%s操作正在运行，请完成后再净化。" % (
+            {"准备": "游戏准备任务", "客户端": "Steam 客户端",
+             "内核": "内核安装"}.get(mutating, mutating)))
 
     data = _ownership_load()
     items, owned = [], set()
@@ -1521,14 +1749,22 @@ def cleanup_plan(keep_lua=True):
 
 
 def apply_cleanup(keep_lua=True):
-    """执行净化。逐个备份当前内容，失败时整体回滚。返回 (ok, 步骤日志, 预检结果)。"""
-    plan = cleanup_plan(keep_lua)
-    if plan["blocked"]:
-        return False, list(plan["blocked"]), plan
-    todo = [i for i in plan["items"] if i["action"] in ("restore", "remove")]
-    if not todo:
-        return False, ["没有可核实的 Unlock 写入需要撤销，未改动任何文件。"], plan
+    """执行净化。逐个备份当前内容，失败时整体回滚。返回 (ok, 步骤日志, 预检结果)。
 
+    预检与写入都在 CONFIG_LOCK 内完成，避免预检后被并发写入改掉归属判断。
+    """
+    with CONFIG_LOCK:
+        plan = cleanup_plan(keep_lua)
+        if plan["blocked"]:
+            return False, list(plan["blocked"]), plan
+        todo = [i for i in plan["items"] if i["action"] in ("restore", "remove")]
+        if not todo:
+            return False, ["没有可核实的 Unlock 写入需要撤销，未改动任何文件。"], plan
+        return _apply_cleanup(plan, todo)
+
+
+def _apply_cleanup(plan, todo):
+    """调用方需持有 CONFIG_LOCK。"""
     stamp = time.strftime("%Y%m%d-%H%M%S")
     backup_dir = os.path.join(BASE_DIR, "backup", "cleanup-%s" % stamp)
     steps, index, done = [], [], []
@@ -1627,27 +1863,35 @@ def snapshot_check(appid):
                                    "remote": gid})
 
     key = (engine.load_state().get("apikey") or "").strip()
-    if not key:
-        out["state"] = "auth"
-        out["need_key"] = True
-        out["message"] = "没有 Hub Key，无法确认 Hub 是否有可用清单；可以先查社区候选。"
-        return out
     for depotid, _branch, gid, _size in deps[:4]:
-        url = "%s?%s" % (engine.MANIFEST_API, urlencode(
-            {"apikey": key, "depotid": depotid, "manifestid": gid}))
-        try:
-            code, _body = engine.http_get(url, timeout=25, retries=1, quiet=True)
-        except Exception:
-            code = 0
         out["hub"]["probed"] += 1
-        if code == 200:
-            continue
-        if code == 404:
-            out["hub"]["absent"].append(depotid)
-        elif code == 403:
-            out["hub"]["auth"] = True
+        if key:
+            url = "%s?%s" % (engine.MANIFEST_API, urlencode(
+                {"apikey": key, "depotid": depotid, "manifestid": gid}))
+            try:
+                code, _body = engine.http_get(url, timeout=25, retries=1, quiet=True)
+            except Exception:
+                code = 0
+            if code == 200:
+                continue
+            if code == 404:
+                out["hub"]["absent"].append(depotid)
+            elif code == 403:
+                out["hub"]["auth"] = True
+            else:
+                out["hub"]["network"] = True
         else:
-            out["hub"]["network"] = True
+            # 没有 Key 不再直接放弃：用内核同一批 provider（20770407 等）判断清单是否可得
+            try:
+                got = bool(engine.provider_code(depotid, gid))
+            except Exception:
+                got = None
+            if got:
+                continue
+            if got is None:
+                out["hub"]["network"] = True
+            else:
+                out["hub"]["absent"].append(depotid)
 
     hub = out["hub"]
     if hub["auth"] and not hub["absent"]:
@@ -2040,10 +2284,13 @@ class Handler(BaseHTTPRequestHandler):
         o = self.headers.get("Origin")
         if not o:
             return True  # 书签跳转 / curl / 同源，无 Origin
-        if (o.startswith("chrome-extension://")
-                or o.startswith("moz-extension://")
-                or o == "https://store.steampowered.com"):
+        if o == "https://store.steampowered.com":
             return True
+        if o.startswith(("chrome-extension://", "moz-extension://")):
+            # 只放行本仓库 extension/ 里的扩展。manifest.json 通过固定 key 得到稳定 ID
+            # （xntjcsuufvykyqoh）；其它扩展即使已安装也不能调用写接口。
+            ext_id = o.split("://", 1)[1].split("/", 1)[0].lower()
+            return ext_id in EXTENSION_IDS
         # webui 自己发的请求：Origin 必须和回环地址上的 Host 完全一致，
         # 只比 Host 会让 DNS 重绑定的页面冒充同源，所以先把 Host 限死在回环。
         host = (self.headers.get("Host") or "").lower()
@@ -2110,7 +2357,7 @@ class Handler(BaseHTTPRequestHandler):
         if p in ("/", "/index.html", "/go", "/workbench"):
             return self._static(os.path.join(WEBUI_DIR, "workbench.html"))
         if p == "/legacy":
-            return self._static(os.path.join(WEBUI_DIR, "index.html"))
+            return self._static(os.path.join(WEBUI_DIR, "legacy", "index.html"))
         if p.startswith("/webui/"):
             f = webui_file(p[len("/webui/"):])
             return self._static(f) if f else self._json({"error": "not found"}, 404)
@@ -2120,6 +2367,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._static(f) if f else self._json({"error": "not found"}, 404)
         if p == "/api/health":
             return self._json(health_snapshot())
+        if p == "/api/kernel-support":
+            try:
+                return self._json(kernel_support(force=bool(q.get("force"))))
+            except Exception as error:
+                return self._json({"error": str(error)}, 502)
         if p == "/api/inspect":
             return self._json(inspect((q.get("appid") or [""])[0]))
         if p == "/api/list":
@@ -2239,47 +2491,38 @@ class Handler(BaseHTTPRequestHandler):
             name = (urlparse(self.path).query and
                     urllib.parse.parse_qs(u.query).get("name", [""])[0]) or \
                    self.headers.get("X-Filename") or ""
-            if configuration_busy():
-                return self._json({"error": "游戏准备任务正在运行，请完成后再导入"}, 409)
             try:
                 data = self.rfile.read(n)
             except OSError as error:
                 return self._json({"error": "读取上传内容失败：%s" % error}, 500)
-            try:
-                return self._json(import_package(data, name))
-            except ValueError as error:
-                return self._json({"error": str(error)}, 400)
-            except OSError as error:
-                return self._json({"error": "写入失败：%s" % error}, 500)
+            with CONFIG_LOCK:
+                if configuration_busy():
+                    return self._json({"error": "其它操作正在改写 Steam 目录，请完成后再导入"}, 409)
+                try:
+                    return self._json(import_package(data, name))
+                except ValueError as error:
+                    return self._json({"error": str(error)}, 400)
+                except OSError as error:
+                    return self._json({"error": "写入失败：%s" % error}, 500)
 
         b = self._body()
         if not isinstance(b, dict) or b.get("_oversized"):
             return self._json({"error": "请求格式无效或文件超过 8 MB"}, 413)
 
         if p in ("/api/community/search", "/api/community/sources", "/api/package/preview", "/api/package/community", "/api/package/apply", "/api/package/export", "/api/package/undo"):
+            if p in ("/api/package/apply", "/api/package/undo"):
+                with CONFIG_LOCK:
+                    if configuration_busy():
+                        return self._json({"error": "其它操作正在改写 Steam 目录，请完成后再修改配置"}, 409)
+                    try:
+                        data = _package_route(p, b)
+                    except (ValueError, UnicodeError) as error:
+                        return self._json({"error": str(error)}, 400)
+                    except OSError as error:
+                        return self._json({"error": "无法读写配置文件：%s" % error}, 500)
+                return self._json(data)
             try:
-                if p in ("/api/package/apply", "/api/package/undo") and configuration_busy():
-                    return self._json({"error": "游戏准备任务正在运行，请完成后再修改配置"}, 409)
-                directories = package_directories()
-                backup = os.path.join(BASE_DIR, "backup", "game-config")
-                if p == "/api/community/search":
-                    data = community_sources.search(b.get("appid", ""), load_config().get("community_repos", []), directories)
-                elif p == "/api/community/sources":
-                    repos = community_sources.validate_custom(b.get("repos"))
-                    cfg = load_config(); cfg["community_repos"] = repos
-                    library_packages.atomic_write(CONFIG_FILE, json.dumps(cfg, ensure_ascii=False, indent=2).encode('utf-8'))
-                    data = {"ok":True, "sources":community_sources.sources(repos)}
-                elif p == "/api/package/preview":
-                    data = library_packages.preview_package(b.get("data"), directories, engine.DEFAULT_DIR, b.get("filename", ""), b.get("appid", ""))
-                elif p == "/api/package/community":
-                    data = community_sources.preview(b.get("candidate"), directories, engine.DEFAULT_DIR)
-                elif p == "/api/package/undo":
-                    data = library_packages.undo_package(b.get("undo"), directories, engine.DEFAULT_DIR, backup)
-                elif p == "/api/package/apply":
-                    data = library_packages.apply_package(b.get("token"), b.get("replace", False), directories, engine.DEFAULT_DIR, backup)
-                else:
-                    names = (engine.load_state() or {}).get("names") or {}
-                    data = library_packages.export_package(b.get("appids"), directories, engine.DEFAULT_DIR, names)
+                data = _package_route(p, b)
             except (ValueError, UnicodeError) as error:
                 return self._json({"error": str(error)}, 400)
             except OSError as error:
@@ -2292,7 +2535,6 @@ class Handler(BaseHTTPRequestHandler):
                                            bool(b.get("close_steam", False)))
             return self._json({"ok": ok, "steps": steps,
                                "kernel": kernel_state()})
-
         if p == "/api/steam-dir":
             ok, msg = set_steam_dir(b.get("steam_dir"))
             return self._json({"ok": ok, "msg": msg,
@@ -2348,10 +2590,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if p == "/api/dlc-apply":
             try:
-                if configuration_busy():
-                    return self._json({"error": "游戏准备任务正在运行，请完成后再修改配置"}, 409)
-                return self._json(dlc_apply(b.get("appid"), b.get("dlc") or [],
-                                            b.get("mode") or "add"))
+                with CONFIG_LOCK:
+                    if configuration_busy():
+                        return self._json({"error": "操作正在改写 Steam 目录，请完成后再修改配置"}, 409)
+                    return self._json(dlc_apply(b.get("appid"), b.get("dlc") or [],
+                                                b.get("mode") or "add"))
             except ValueError as error:
                 return self._json({"error": str(error)}, 400)
             except OSError as error:
@@ -2362,12 +2605,13 @@ class Handler(BaseHTTPRequestHandler):
                 if p == "/api/steam-restart":
                     ok, steps = restart_steam()
                     return self._json({"ok": ok, "steps": steps})
-                if configuration_busy():
-                    return self._json({"error": "游戏准备任务正在运行，请完成后再修改配置"}, 409)
-                if p == "/api/lua-open":
-                    ok, msg = open_lua_dir(b.get("appid"))
-                    return self._json({"ok": ok, "msg": msg})
-                return self._json(lua_write(b.get("appid"), b.get("text"), b.get("expected")))
+                with CONFIG_LOCK:
+                    if configuration_busy():
+                        return self._json({"error": "操作正在改写 Steam 目录，请完成后再修改配置"}, 409)
+                    if p == "/api/lua-open":
+                        ok, msg = open_lua_dir(b.get("appid"))
+                        return self._json({"ok": ok, "msg": msg})
+                    return self._json(lua_write(b.get("appid"), b.get("text"), b.get("expected")))
             except (ValueError, UnicodeError) as error:
                 return self._json({"error": str(error)}, 400)
             except OSError as error:
@@ -2380,7 +2624,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"error": str(error)}, 400)
             return self._json({"ok": ok, "steps": steps, "plan": plan,
                                "kernel": kernel_state()})
-
         if p == "/api/workshop-open":
             ok, msg = open_workshop_item(b.get("appid"), b.get("id"))
             return self._json({"ok": ok, "msg": msg})

@@ -129,8 +129,7 @@ class WorkshopWatcher(threading.Thread):
     def _step(self, since_ts):
         state = engine.load_state()
         key = (state.get("apikey") or "").strip()
-        if not key:
-            return
+        # 没有 Key 也继续：dl_one 会回退到「provider 取码 + Steam CDN」
         for app, depot, gid, branch, _ts in self._scan(since_ts):
             k = "%s_%s" % (depot, gid)
             if k in self._done:

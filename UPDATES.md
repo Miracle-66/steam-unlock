@@ -1,5 +1,15 @@
 # Steam Unlock 更新记录
 
+## 2026-12-15 · 审查修复与目录精简
+
+- **并发互斥补齐**。`lua_write`、`dlc_apply`、`import_package` 落盘阶段、`remove_game`、`install_kernel`、`start_client_restore` 检查、`rollback_client`、`apply_cleanup` 全部共用 `CONFIG_LOCK`（`library_packages.LOCK`，可重入），读-校验-写在锁内完成；`configuration_busy()` 仍是唯一对外「忙」判定入口（内部 `_busy_reason()` 区分准备 / 客户端 / 内核）。修掉上一轮 `api_smoke.py` 的 `TimeoutError`：`_lock_held()` 原先把 `acquire()` 当无参调用，自持锁时会阻塞。
+- **收紧来源校验**。`_origin_ok()` 只放行回环同源、`store.steampowered.com` 与本仓库扩展的固定 ID；`extension/manifest.json` 增加 `key`（派生 ID `xntjcsuufvykyqoh`），其它扩展一律 403（原来任意扩展都放行）。
+- **修搜索误判**。`search_games()` 只在纯数字 App ID 或明确 Steam 链接上跳过名称搜索；标题含数字的游戏（如 `Left 4 Dead 2`）改走商店搜索，不再被 `extract_appid` 的兜底正则当成 appid。
+- **目录精简**：旧版前端移入 `webui/legacy/`（`/legacy` 指向 `webui/legacy/index.html`，`api_smoke.py` 与 `build-preview.cjs` 同步）；命令行辅助脚本移入 `tools/`；`_check/` 的 Qt 时代历史脚本移入 `_check/archive/`；删除根目录生成物 `preview.html`、`steam-unlock-source-20261210.zip`、`_manifest_watch.json`；`SOURCE_PACKAGE.json` / `SOURCE_FILES.sha256` 不再入库（由 `scripts/package-source.cjs` 生成）。`SteamUnlock.spec`、`scripts/check_build.py`、`scripts/package-source.cjs` 的路径清单同步。
+- 文档：`ARCHITECTURE.md` 标明 §4 起为 `/legacy` 旧版契约并补充并发/来源规则；`agent.py` 顶部 docstring 修正环境变量说明；`docs/DEVELOPMENT_HANDOFF.md` 增加「并发与来源规则」。
+
+验证：`_check/api_smoke.py` 82 项（0 FAIL，新增并发写不丢行、忙时拒绝移除/DLC 写入、本扩展放行、陌生扩展 403），`test_review` 11 项、`test_packages` 20 项、`test_sources` 15 项全过，`check_build.py --source-only` PASS，`build-preview.cjs` 与 `package-source.cjs` 可跑通。浏览器回归（`browser-workbench.ps1`）与 EXE 重建本轮未跑。
+
 ## 2026-12-12 · 已安装游戏 · 管理 DLC 与 `configured` 修正
 
 - **工具页新增「已安装游戏 · 管理 DLC」**。列表读 `GET /api/installed`（来自 `steamapps/appmanifest_*.acf`），包含从没入库过的游戏；点整行打开 DLC 面板，勾选或取消立即提交 `POST /api/dlc-apply`，成功后重拉 `GET /api/dlc`，不只改本地状态。这条路径只把 `addappid` 写进 `Steam/config/lua/<appid>.lua`，不调 `/api/unlock`、不枚举 depot、不下载任何内容；`list_added()` 未改动，「已入库」仍然只看 lua，两边数据互不影响。

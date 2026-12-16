@@ -1,6 +1,6 @@
 # Steam Unlock — 结构 / 契约 / 验证说明
 
-> **当前入口（2026-12-11）**：`agent.py` 默认服务 `webui/workbench.html`；本篇关于 `webui/index.html` 的页面、旧入口及验收记录是兼容旧版的历史说明。新工作台的源码位置、离线体验壳与接口以 [开发交接](docs/DEVELOPMENT_HANDOFF.md) 为准，未完成项见 [待办](待办.md)。
+> **当前入口（2026-12-11）**：`agent.py` 默认服务 `webui/workbench.html`；本篇关于 `webui/legacy/index.html` 的页面、旧入口及验收记录是兼容旧版的历史说明。新工作台的源码位置、离线体验壳与接口以 [开发交接](docs/DEVELOPMENT_HANDOFF.md) 为准，未完成项见 [待办](待办.md)。
 
 > 2026-12-10 交付补充：最新功能与接口以 UPDATES.md 和 docs/DEVELOPMENT_HANDOFF.md 为准；Windows 构建以 docs/BUILD_WINDOWS.md 为准。旧章节中的单一社区入口、仓库覆盖判断与打包命令属于历史记录。本次候选查询使用 community_sources.py，Spec 明确收集正式 webui，build.bat 使用独立环境与固定构建依赖。本轮未构建 Windows EXE。
 
@@ -13,6 +13,8 @@
 写给后续接手的人或 AI：改之前先读这里，改完按 §9 自检。
 所有路径都相对当前仓库根目录。
 
+> **2026-12-15 审查与入口**：正式入口 `webui/workbench.html`（工作台），兼容入口 `/legacy` 服务 `webui/legacy/index.html`（旧版）。**§4 至 §9 中关于 `webui/index.html`、`app.js`、`workspace.js` 的路由、元素 id 与验收记录属于 `/legacy` 旧版契约**；正式版接口（含 `installed`、`dlc`、`dlc-apply`、`workshop`、`workshop-open` 与客户端回退）以 [开发交接](docs/DEVELOPMENT_HANDOFF.md) 为准。并发规则：所有会改写 Steam 目录的操作共用 `CONFIG_LOCK`（`library_packages.LOCK`，可重入）；`configuration_busy()` 是外部（含测试）表达「忙」的唯一判定入口。来源校验：`_origin_ok()` 只放行回环同源、`https://store.steampowered.com` 与本仓库扩展的固定 ID（`EXTENSION_IDS`，由 `extension/manifest.json` 的 `key` 派生，其它扩展一律 403）。2026-12-15 审查修复与目录精简计划见 [审查修复计划](docs/PLAN-2026-12-15-review-fixes.md)。
+
 ## 当前交互与离线预览
 
 导航为添加游戏 / 游戏库 / 工具 / 设置；按用户要求删除书签 `bm` 和 Hero，日志原有 id 保留但移至工具页。
@@ -20,7 +22,7 @@
 侧边栏可收起：底部 `btnNavToggle` 在 212px 与 64px 图标栏之间切换，收起后只留图标，悬停或聚焦用 `data-tip` 提示，当前页仍高亮。窗口小于 900px 自动收起（用户手动选过就按手动结果），小于 761px 导航变横向，不存在收起状态。状态存 `steam-unlock.preferences.v1` 的 `nav`（`true` / `false` / 缺省＝跟随宽度）。
 质感只靠 CSS：背景两处柔和渐变、侧栏纵向渐变、卡片顶部内高光（`--wash-1` / `--wash-2` / `--shadow-card`）。不做亚克力：不调 DWM `SetWindowCompositionAttribute`、窗口不透明、没有开关，`app_web.py` 不动。
 
-`webui/workspace.js` 负责工具页分类、导入与修复、游戏库选择 / 导出、串行准备队列、环境诊断、日志筛选和物理交互。它由 `app.js` 的 `initWorkspace()` 初始化；业务文件操作都在 `library_packages.py`。固定版本没有新增界面。
+`webui/legacy/workspace.js` 负责工具页分类、导入与修复、游戏库选择 / 导出、串行准备队列、环境诊断、日志筛选和物理交互。它由 `app.js` 的 `initWorkspace()` 初始化；业务文件操作都在 `library_packages.py`。固定版本没有新增界面。
 
 配置包接口：`POST /api/package/preview {data(base64), filename, appid?}` → 15 分钟有效 token、每个游戏的替换 / 新增 / 清单差异与缺失情况；`POST /api/package/community {appid}` 从固定的 GitHub codeload 分支下载并返回同样的预检结果；`POST /api/package/apply {token, replace}` 写入前核对快照、备份、原子替换并返回 `undo` 标识；`POST /api/package/undo {undo}` 保护后续文件修改并还原；`POST /api/package/export {appids}` 返回 ZIP 文件名和 base64。`GET /api/diagnose` 返回检测与处理建议。单文件最大 8 MB、展开最大 16 MB、1000 条目；ZIP 路径检查、重复冲突检查，Lua 仅接受声明式配置语句，不在服务中执行。
 
@@ -43,6 +45,8 @@
 
 ---
 
+> **2026-12-17 内核对齐 1.5.8 / 无 Key 路径的改动与审核手册：见 `docs/ARCH-REVIEW-2026-12-17.md`（依赖矩阵、五条业务流、不变量、审核清单、已知风险都在那）。**
+
 ## 0. 一句话架构
 
 本地 HTTP 服务（`agent.py`，只监听 `127.0.0.1`）+ 原生窗口外壳（`app_web.py`，pywebview/WebView2）+ 纯静态前端（`webui/`）。
@@ -50,10 +54,10 @@
 
 ## 1. 给 AI 的操作守则
 
-1. 改后端能力：`agent.py` 加函数 → `Handler.do_GET/do_POST` 加路由 → `_check/api_smoke.py` 加检查 → `webui/app.js` 用 `api()` 调。
-2. 改界面：只动 `webui/index.html` + `app.css`（必要时 `app.js`）。**不要改 §5 里列的元素 id**，测试脚本和逻辑都靠它们。
+1. 改后端能力：`agent.py` 加函数 → `Handler.do_GET/do_POST` 加路由 → `_check/api_smoke.py` 加检查 → `webui/legacy/app.js` 用 `api()` 调。
+2. 改界面：只动 `webui/legacy/index.html` + `webui/legacy/app.css`（必要时 `webui/legacy/app.js`）。**不要改 §5 里列的元素 id**，测试脚本和逻辑都靠它们。
 3. 改窗口行为（尺寸 / DPI / 图标 / 回退链）：`app_web.py`。
-4. 改客户端目标版本：换 `payload/steam_client_win64_2026_05.manifest`（`version` + 包列表）后重跑 `build.bat`。
+4. 改客户端目标版本：换 `payload/steam_client_win64_2026_11.manifest`（`version` + 包列表）后重跑 `build.bat`。
 5. 改内核文件：`payload/*.dll`（`build.bat` 会重新生成 `payload.zip`）。
 6. 任何 `.bat` 必须 **CRLF** 换行（见 §8 坑 #1）。
 7. 绝不要 `taskkill` 用户正在运行的 Steam；也不要让测试指向真实 Steam 目录（用 §9 的沙箱环境变量）。
@@ -64,19 +68,23 @@
 |---|---|---|
 | `agent.py` | 入口 + HTTP 服务 + 全部业务胶水：探测 Steam 目录、装内核、job 队列、已入库列表、封面/名称缓存、客户端版本回退、修改器 job / 已下载列表 / 打开 / 删除、静态文件服务、来源校验 | 在用 |
 | `app_web.py` | 窗口外壳：DPI 感知、按工作区裁剪并居中、设图标；pywebview → Edge `--app` → 默认浏览器 三级回退 | 在用 |
-| `webui/index.html` | 页面骨架（主页 / 已入库 / 工具含日志 / 设置 / 弹层 / toast） | 在用 |
-| `webui/app.css` | 深浅主题、布局、卡片、表格行、工具面板、轻微物理交互 | 在用 |
-| `webui/app.js` | 前端逻辑：取数、渲染、轮询、日志、弹层、深链 | 在用 |
-| `webui/icons.js` | 内联 SVG 图标表，`data-ico="name"` 引用 | 在用 |
-| `steam_manifest_cli.py` | 引擎（`agent.py` 里 `import ... as engine`）：lua 生成、清单下载、公开密钥库、`state.json`、CLI（`--update-all` / `--lock` / `--unlock`） | 在用 |
+| `webui/workbench.html` | 正式工作台（自包含，`node scripts/build-workbench.cjs` 生成，不要手改） | 在用 |
+| `webui/workbench-src/` `webui/workbench.live.js` | 工作台源码与正式接口适配器 | 在用 |
+| `webui/legacy/index.html` | 旧版页面骨架（`/legacy` 入口；主页 / 已入库 / 工具含日志 / 设置 / 弹层 / toast） | 兼容 |
+| `webui/legacy/app.css` | 旧版深浅主题、布局、卡片、表格行、工具面板、轻微物理交互 | 兼容 |
+| `webui/legacy/app.js` | 旧版前端逻辑：取数、渲染、轮询、日志、弹层、深链 | 兼容 |
+| `webui/legacy/icons.js` `webui/legacy/workspace.js` `webui/legacy/preview*.js` | 旧版图标表 / 工具页逻辑 / 离线预览适配器 | 兼容 |
+| `steam_manifest_cli.py` | 引擎（`agent.py` 里 `import ... as engine`）：lua 生成、清单下载（`dl_one`：有 Key 走 ManifestHub，无 Key/失败回退 `provider_code` 取码 + Steam CDN，见 `keyless_manifest`）、公开密钥库、`state.json`、CLI（`--update-all` / `--lock` / `--unlock`） | 在用 |
 | `steam_client.py` | Steam 客户端整包拉取 / 校验 / 覆盖 / 备份 / 回滚（官方 CDN） | 在用 |
-| `workshop_watch.py` | 工坊 / 更新清单自动修补线程：扫 `content_log` 的 `Failed to get manifest request code`，把 depot+gid 补进 depotcache（`agent.main()` 启动时自动开） | 在用 |
+| `workshop_watch.py` | 工坊 / 更新清单自动修补线程：扫 `content_log` 的 `Failed to get manifest request code`，把 depot+gid 补进 depotcache（`agent.main()` 启动时自动开）；**无 Key 也可工作**（`dl_one` 回退 provider+CDN） | 在用 |
 | `trainer_manager.py` | 修改器检索/下载：抓 FLiNG 官网公开页（搜索 → 详情 → 直链 → 落盘）。`fetch(url, outdir, pick=0, progress=None)` 流式下载（256 KB 一块），`progress(done, total)` 用于前端进度条；zip 自动解压。**自建实现，不含 GPL 代码** | 在用 |
-| `payload/` | 内核 `OpenSteamTool.dll` `dwmapi.dll` `xinput1_4.dll` + `steam.cfg` + 目标客户端 manifest | 在用 |
+| `payload/` | 内核 **OpenSteamTool 1.5.8**（`OpenSteamTool.dll` `dwmapi.dll` `xinput1_4.dll`）+ `steam.cfg` + 目标客户端 manifest（`steam_client_win64_2026_11.manifest`，version 1794536281） | 在用 |
 | `extension/` | 浏览器扩展；`extension/icons/icon.ico` 同时是窗口图标来源 | 在用 |
 | `build.bat` `SteamUnlock.spec` `SteamUnlock.manifest` | 打包（PyInstaller onefile、UAC admin、DPI manifest） | 在用 |
 | `start.bat` `update_all.bat` `download_manifest.bat` | 启动 / 一键更新 / 清单下载脚本 | 在用 |
-| `_check/` | 验证脚本与截图产物（见 §9） | 在用 |
+| `tools/` | 命令行辅助：`archive_game.py`（留存 lua+清单）、`fill_dlc.py`（补全 DLC）、`watch_manifest.py`（旧清单监听） | 在用 |
+| `_check/` | 验证脚本与夹具（见 §9） | 在用 |
+| `_check/archive/` | Qt 时代历史脚本（`ui_*.py` `diag_*.py` `bench*.py` 等），仅供看历史做法 | 归档 |
 | `dist/` `build/` | 打包产物与中间文件 | 产物 |
 | `backup/` | 客户端回退时生成的备份（`BASE_DIR/backup/<时间戳>/`） | 产物 |
 
@@ -97,12 +105,15 @@ agent.main()
 
 ## 4. HTTP 接口契约
 
+> 以下为 `/legacy` 旧版契约（`webui/legacy/index.html` + `app.js` + `workspace.js`）。正式工作台的完整接口以 [开发交接](docs/DEVELOPMENT_HANDOFF.md) 为准；两者共用 `agent.py` 的同一套路由。
+
 ### GET
 
 | 路由 | 返回 |
 |---|---|
-| `/` `/index.html` `/go` | `webui/index.html` |
-| `/webui/<rel>` | 静态文件；后缀白名单 `.html .css .js .svg .png .jpg .ico`；含 `..` 一律 404 |
+| `/` `/index.html` `/go` `/workbench` | `webui/workbench.html` |
+| `/legacy` | `webui/legacy/index.html` |
+| `/webui/<rel>` | 静态文件；后缀白名单 `.html .css .js .svg .png .jpg .ico`；含 `..` 一律 404；子目录（如 `legacy/`）可用 |
 | `/api/cover/<appid>.jpg` | `STATE_DIR/covers/<appid>.jpg`；appid 必须纯数字，否则 404 |
 | `/api/health` | 见下方 health 结构 |
 | `/api/inspect?appid=` | 单个 appid 的本地状态（`inspect()`） |
@@ -151,10 +162,10 @@ agent.main()
 
 | 路由 | 请求体 | 返回 |
 |---|---|---|
-| `/api/install-kernel` | `{write_cfg: bool, close_steam: bool}` | `{ok, steps[], kernel}` |
+| `/api/install-kernel` | `{write_cfg: bool, close_steam: bool}` | `{ok, steps[], kernel}`。写 `steam.cfg` 前先查 `kernel_support()`：当前客户端不在内核支持表里就不冻结，并在 `steps` 里给出最新受支持稳定版 |
 | `/api/steam-dir` | `{steam_dir}` | `{ok, msg, steam_dir}` |
 | `/api/key` | `{apikey}`（76 位 hex，会联网校验） | `{ok, msg}` |
-| `/api/unlock` | `{target \| appid, apikey?}` | `{job, appid}`；参数错 400；没 Key 返回 200 + `{error}` |
+| `/api/unlock` | `{target \| appid, apikey?}` | `{job, appid}`；参数错 400。**没 Key 也放行**：`run_job` 检测到无可用 Key 时走 `lua_only`，只写 lua（depot+gid+密钥），不下载清单，由内核 OpenSteamTool 1.5.x 在 Steam 安装时向 20770407 取 manifest code |
 | `/api/remove` | `{appid}` | `{ok, steps[]}`（只删 lua，清单保留） |
 | `/api/client-restore` | `{}` | `{job}`（`kind: "client"`，`progress.done` / `total`） |
 | `/api/client-rollback` | `{}` | `{ok, steps[]}` |
@@ -165,6 +176,7 @@ agent.main()
 | `/api/trainer-open` | `{name}` | `{ok, msg}`；同上路径限制，用 `os.startfile` 打开目录 |
 | `/api/lua-write` | `{appid, text}` | `{ok, changed, files: [{path, backup}], message}`。内容为空、括号/字符串/多行注释没闭合、缺主 `addappid(<appid>)`、超过 1 MB → 400；准备任务在跑 → 409。每个副本先写 `<path>.bak-%Y%m%d-%H%M%S` 再原子覆盖，保留原换行与 BOM；内容没变不写盘（`changed: false`） |
 | `/api/dlc-apply` | `{appid, dlc: [id], mode?: "add"\|"remove"}` | `{ok, changed, appid, mode, added[], removed[], files[], message}`；lua 不存在时按需创建。只增删 `addappid(<dlc>)` 行，**不查 depot、不下载清单、不联网**；`remove` 是把行注释掉而不是删除。非法 appid、空列表、超 200 个 → 400；准备任务在跑 → 409 |
+| `/api/kernel-support` | 无（`?force=1` 跳过 6 小时缓存） | `{current: {version, client, ui}, supported, matched, count, latest_stable, latest, checked}`。读 `huanyuejue/steam-monitor` 的 README 表格（gh-proxy 优先，再 GitHub raw），按当前 `steamclient64.dll` 的 sha256 匹配 |
 | `/api/installed` | 无 | Steam **已安装**的游戏：`{steam_dir, items: [{appid, name, size, updated, has_lua, installed}], total, message}`。读 `steamapps/appmanifest_*.acf`，**与「已入库」（只看 lua）完全独立**；`steamapps` 读不到 → 502。用于「已购买但没入库」的游戏补 DLC 授权 |
 | `POST /api/import` | 原始字节（`?name=` 带文件名） | 外部包导入：`{ok, source: "zip"\|"lua", lua: [{appid, path, backup, changed}], manifests: [{name, path, backup, changed, size}], skipped[], message}`。按内容识别，不看扩展名：zip 里取 `<appid>.lua` 与 `<depot>_<gid>.manifest`（带目录前缀也只取文件名），单个 `.lua` 直接写。lua 必须含 `addappid(<同名 appid>)` 且括号闭合，否则列入 `skipped`；超 64 MB→413，认不出→400，准备任务在跑→409。旧文件先备份 `.bak-<时间戳>`，并记进归属表 |
 | `/api/lua-open` | `{appid}` | `{ok, msg}`；`os.startfile` 打开 lua 所在目录，没有 lua → `ok: false`。准备任务在跑 → 409 |
@@ -176,7 +188,7 @@ agent.main()
 
 ## 5. 前端契约
 
-`app.js` 用 `const $ = id => document.getElementById(id)` 取元素，以下 id 不要随意改名：
+`webui/legacy/app.js` 用 `const $ = id => document.getElementById(id)` 取元素，以下 id 不要随意改名：
 
 - 顶栏：`logo` `nav`（`[data-page="home"|"lib"|"dl"|"settings"]`，按钮带 `data-tip` 与 `aria-label`，文字包在 `.nav-text` 里）`btnNavToggle` `svcDot` `svcText` `btnRefresh` `btnQuickSearch` `btnHelp` `btnTheme`
 - 添加游戏：`appInput` `btnGo` `bJob` `addProgress` `result` `resultIco` `resultText`
@@ -243,7 +255,7 @@ agent.main()
 `build.bat`（**必须 CRLF**）：
 
 1. 没有 PyInstaller 就 `pip install --upgrade pyinstaller`
-2. 重新生成 `payload.zip`（只含 `OpenSteamTool.dll` `dwmapi.dll` `xinput1_4.dll` `steam.cfg` `steam_client_win64_2026_05.manifest`）
+2. 重新生成 `payload.zip`（只含 `OpenSteamTool.dll` `dwmapi.dll` `xinput1_4.dll` `steam.cfg` `steam_client_win64_2026_11.manifest`）
 3. `python -m PyInstaller --noconfirm --clean --onefile --windowed --name SteamUnlock --uac-admin --manifest SteamUnlock.manifest --icon extension\icons\icon.ico --add-data "payload.zip;." --add-data "extension\icons\icon.ico;extension\icons" --add-data "webui;webui" --hidden-import webview agent.py`
 
 pywebview / pythonnet 自带 PyInstaller hook（`webview.__pyinstaller`、`pythonnet._pyinstaller`），`webview/lib`、`webview/js`、`Python.Runtime.dll` 会自动收集，不用手写 `datas`。
@@ -309,15 +321,17 @@ USERPROFILE  = _check/home
 | 想做的事 | 改哪 |
 |---|---|
 | 新增一个后端能力 | `agent.py`（函数 + 路由）→ `api_smoke.py` → `app.js`（`api()` 调用 + 渲染） |
-| 调布局 / 主题 / 间距 | `webui/app.css`（`.grid2` ≥900px 两列；`.card-body` gap 14；`.col` 右列容器） |
-| 加/改页面元素 | `webui/index.html`（保持 §5 的 id 契约）+ `app.js` |
-| 加图标 | `webui/icons.js` 里加一个 SVG 项，再用 `data-ico` 引用 |
+| 调布局 / 主题 / 间距 | `webui/legacy/app.css`（`.grid2` ≥900px 两列；`.card-body` gap 14；`.col` 右列容器） |
+| 加/改页面元素 | `webui/legacy/index.html`（保持 §5 的 id 契约）+ `webui/legacy/app.js` |
+| 加图标 | `webui/legacy/icons.js` 里加一个 SVG 项，再用 `data-ico` 引用 |
 | 改窗口尺寸 / 最小尺寸 / 边距 | `app_web.py` 的 `PREF_W/PREF_H`、`MIN_W/MIN_H`、`MARGIN` |
-| 换客户端目标版本 | `payload/steam_client_win64_2026_05.manifest` → 重跑 `build.bat` |
+| 换客户端目标版本 | `payload/steam_client_win64_2026_11.manifest` → 重跑 `build.bat` |
 | 换内核 DLL | `payload/*.dll` → 重跑 `build.bat` |
 | 改 lua / 清单 / 密钥库逻辑 | `steam_manifest_cli.py`（注意 `agent.py` 通过 `engine.*` 调用） |
+| 改内核取码上游 / 无 Key 清单下载 | `steam_manifest_cli.py` 的 `MANIFEST_CODE_PROVIDERS` `MANIFEST_CDN_HOSTS` `provider_code()` `keyless_manifest()`（内核 1.5.8 的取码在 DLL 内，`opensteamtool.toml` 的 `[manifest] url` 可改） |
+| 改「冻结/支持检测」 | `agent.py` 的 `kernel_support()` `_install_kernel()`（写 `steam.cfg` 前判定） + `GET /api/kernel-support`；monitor 表在 `huanyuejue/steam-monitor` README |
 | 改客户端下载 / 覆盖 / 回滚 | `steam_client.py` |
 | 改修改器抓取 / 下载 / 落盘 | `trainer_manager.py`（`agent.py` 通过 `trainer_manager.*` 调用，job 逻辑在 `agent.py` 的 `start_trainer_get` / `_run_trainer`） |
-| 改下载页（修改器卡片 / 已下载列表 / 工坊面板） | `webui/index.html` + `webui/app.css`（`.tlist` `.trow` `.tfiles` `.evt`）+ `webui/app.js`（`/* 修改器 / 下载 */` 与 `/* 工坊自动修补 */` 两段） |
-| 改右键菜单 / Lua 编辑器 | `webui/index.html`（`#ctxMenu` `#luaEditor`）+ `webui/app.css`（`.ctx-menu` `.lua-*`）+ `webui/app.js`（`/* 游戏卡右键菜单 */` 与 `/* Lua 编辑器 */` 两段）+ `agent.py`（`lua_read` / `lua_write` / `open_lua_dir` / `restart_steam`）+ `webui/preview.js` |
-| 改侧边栏收起 / 表面质感 | `webui/index.html`（`#btnNavToggle`、`.nav-text`、`data-tip`）+ `webui/app.css`（`@media (min-width: 761px)` 里的 `.is-nav-collapsed`、`.nav-toggle`、`--wash-1` / `--wash-2` / `--shadow-card`）+ `webui/app.js`（`applyNav()` / `state.navManual` / `savePrefs()`）；不要为此动 `app_web.py` |
+| 改下载页（修改器卡片 / 已下载列表 / 工坊面板） | `webui/legacy/index.html` + `webui/legacy/app.css`（`.tlist` `.trow` `.tfiles` `.evt`）+ `webui/legacy/app.js`（`/* 修改器 / 下载 */` 与 `/* 工坊自动修补 */` 两段） |
+| 改右键菜单 / Lua 编辑器 | `webui/legacy/index.html`（`#ctxMenu` `#luaEditor`）+ `webui/legacy/app.css`（`.ctx-menu` `.lua-*`）+ `webui/legacy/app.js`（`/* 游戏卡右键菜单 */` 与 `/* Lua 编辑器 */` 两段）+ `agent.py`（`lua_read` / `lua_write` / `open_lua_dir` / `restart_steam`）+ `webui/legacy/preview.js` |
+| 改侧边栏收起 / 表面质感 | `webui/legacy/index.html`（`#btnNavToggle`、`.nav-text`、`data-tip`）+ `webui/legacy/app.css`（`@media (min-width: 761px)` 里的 `.is-nav-collapsed`、`.nav-toggle`、`--wash-1` / `--wash-2` / `--shadow-card`）+ `webui/legacy/app.js`（`applyNav()` / `state.navManual` / `savePrefs()`）；不要为此动 `app_web.py` |

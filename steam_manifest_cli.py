@@ -29,6 +29,7 @@ Steam 一键入库工具（ManifestHub2 + OpenSteamTool）
 
 import argparse
 import glob
+import io
 import json
 import os
 import re
@@ -38,6 +39,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 
 # ---------------------------------------------------------------- 常量配置
 
@@ -573,20 +575,87 @@ def fetch_depots(appid, branch="public"):
     return game, out
 
 
+MANIFEST_CODE_PROVIDERS = (
+    "https://20770407.xyz/manifest/{depot}/{gid}",
+    "https://manifest.opensteamtool.com/{gid}",
+)
+MANIFEST_CDN_HOSTS = (
+    "cache1-lax1.steamcontent.com",
+    "cache4-hkg1.steamcontent.com",
+    "cache11-lax2.steamcontent.com",
+    "cache3-lax1.steamcontent.com",
+)
+
+
+def provider_code(depot, gid):
+    """向上游取 manifest request code（与内核 1.5.x 同源，20770407 等）。取不到返回空串。"""
+    for tmpl in MANIFEST_CODE_PROVIDERS:
+        url = tmpl.format(depot=depot, gid=gid)
+        try:
+            code_txt, body = http_get(url, timeout=15, retries=1, quiet=True)
+        except Exception:
+            continue
+        if code_txt != 200:
+            continue
+        txt = body.decode("ascii", "replace").strip()
+        if txt.isdigit():
+            return txt
+    return ""
+
+
+def keyless_manifest(depot, gid):
+    """无 Key 拉清单：provider 取 manifest request code → Steam CDN 下载（zip 里的清单）。
+
+    和内核 1.5.x 的取码用的是同一批上游（20770407 等），但这里由咱们自己下完整清单。
+    返回 (bytes | None, 失败原因)。
+    """
+    code = provider_code(depot, gid)
+    if not code:
+        return None, "provider 取码失败"
+    for host in MANIFEST_CDN_HOSTS:
+        u = "https://%s/depot/%s/manifest/%s/5/%s" % (host, depot, gid, code)
+        try:
+            st, body = http_get(u, timeout=40, retries=1, quiet=True)
+        except Exception:
+            continue
+        if st != 200:
+            continue
+        data = None
+        try:
+            zf = zipfile.ZipFile(io.BytesIO(body))
+            data = zf.read(zf.namelist()[0])
+        except Exception:
+            data = body
+        if len(data) >= 8 and struct.unpack("<I", data[:4])[0] == STEAM_MANIFEST_MAGIC:
+            return data, ""
+    return None, "CDN 无可用清单"
+
+
 def dl_one(apikey, depotid, gid, outdir, force=False):
-    """下载单个清单，返回 (状态, 字节数)。状态: ok / skip / fail:<msg>"""
+    """下载单个清单，返回 (状态, 字节数, 路径)。状态: ok / skip / fail:<msg>
+
+    有 Key 走 ManifestHub；Key 缺失或 Hub 失败时回退「provider 取码 + Steam CDN」。
+    """
     path = os.path.join(outdir, "%s_%s.manifest" % (depotid, gid))
     if os.path.exists(path) and not force:
         return "skip", os.path.getsize(path), path
-    url = "%s?%s" % (MANIFEST_API, urllib.parse.urlencode(
-        {"apikey": apikey, "depotid": depotid, "manifestid": gid}))
-    code, body = http_get(url)
-    if code != 200:
-        msg = body.decode("utf-8", "replace")[:120]
-        return "fail:%s" % msg, 0, path
-    # 校验魔数，避免把错误页写进 depotcache
-    if len(body) < 8 or struct.unpack("<I", body[:4])[0] != STEAM_MANIFEST_MAGIC:
-        return "fail:返回的不是合法 Steam 清单", 0, path
+    body, msg = None, ""
+    if apikey:
+        url = "%s?%s" % (MANIFEST_API, urllib.parse.urlencode(
+            {"apikey": apikey, "depotid": depotid, "manifestid": gid}))
+        code, resp = http_get(url)
+        if code != 200:
+            msg = resp.decode("utf-8", "replace")[:120]
+        elif len(resp) < 8 or struct.unpack("<I", resp[:4])[0] != STEAM_MANIFEST_MAGIC:
+            msg = "Hub 返回的不是合法 Steam 清单"
+        else:
+            body = resp
+    if body is None:
+        data, why = keyless_manifest(depotid, gid)
+        if data:
+            body = data
+        else:
+            return "fail:%s" % (msg or why), 0, path
     os.makedirs(outdir, exist_ok=True)
     tmp = path + ".part"
     with open(tmp, "wb") as f:
@@ -597,9 +666,10 @@ def dl_one(apikey, depotid, gid, outdir, force=False):
 
 def process_appid(apikey, appid, outdir, branch="public", force=False, sleep=1.5,
                   lua=False, pin=None, refresh_keys=False, lua_dir=None,
-                  extra_keys=None):
+                  extra_keys=None, lua_only=False):
     """查清单并下载；lua=True 时同步生成 lua 插件。pin: None 保持原状 / True 锁定 / False 注释。
     extra_keys: {depotid: 64位hex} —— 手工指定的解密密钥，优先级最高。
+    lua_only: 跳过本地清单下载，只写 lua。清单交给内核（OpenSteamTool 1.5.x）在安装时向上游取码。
     返回成功计数。"""
     print("  解析到 appid: %s" % appid)
     try:
@@ -614,21 +684,27 @@ def process_appid(apikey, appid, outdir, branch="public", force=False, sleep=1.5
     print("  共 %d 个 depot/清单，开始下载到:\n    %s" % (len(deps), outdir))
     ok = 0
     got = []
-    for depotid, br, gid, size in deps:
-        status, n, path = dl_one(apikey, depotid, gid, outdir, force)
-        tail = "%s_%s.manifest" % (depotid, gid)
-        if status == "ok":
-            ok += 1
-            got.append((depotid, gid))
-            print("   [下载] depot=%-9s gid=%-20s %8.1f KB  内容≈%.2f GB"
-                  % (depotid, gid, n / 1024, size / 1024 ** 3))
-        elif status == "skip":
-            ok += 1
-            got.append((depotid, gid))
-            print("   [已存在] depot=%-9s gid=%-20s %s" % (depotid, gid, tail))
-        else:
-            print("   [失败] depot=%-9s gid=%-20s %s" % (depotid, gid, status[5:]))
-        time.sleep(sleep)  # 防限流（间隔过小会触发 HTTP 429）
+    if lua_only:
+        # 不下载清单：只把 depot + gid 交给 lua，安装时由内核向 20770407 等上游取 manifest code
+        got = [(depotid, gid) for depotid, _br, gid, _size in deps]
+        ok = len(got)
+        print("  [i] 跳过本地清单下载（由内核在安装时取码），只写 lua")
+    else:
+        for depotid, br, gid, size in deps:
+            status, n, path = dl_one(apikey, depotid, gid, outdir, force)
+            tail = "%s_%s.manifest" % (depotid, gid)
+            if status == "ok":
+                ok += 1
+                got.append((depotid, gid))
+                print("   [下载] depot=%-9s gid=%-20s %8.1f KB  内容≈%.2f GB"
+                      % (depotid, gid, n / 1024, size / 1024 ** 3))
+            elif status == "skip":
+                ok += 1
+                got.append((depotid, gid))
+                print("   [已存在] depot=%-9s gid=%-20s %s" % (depotid, gid, tail))
+            else:
+                print("   [失败] depot=%-9s gid=%-20s %s" % (depotid, gid, status[5:]))
+            time.sleep(sleep)  # 防限流（间隔过小会触发 HTTP 429）
     print("  完成：%d/%d 个清单就绪" % (ok, len(deps)))
 
     # 手工指定的密钥：即使该 depot 的公开清单没下下来，也要把它写进 lua

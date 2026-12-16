@@ -6,7 +6,8 @@ Steam 客户端按「包」分发：package/steam_client_win64.manifest 列出�
 https://steamcdn-a.akamaihd.net/client/ 上，只要 CDN 没清理就永远能取到，
 所以只要手里有那份 manifest，就能把客户端还原到对应版本。
 
-随包附带的是 2026-05-22 那个稳定版本的 manifest（version 1779486452）。
+随包附带的是当前受内核支持的最新稳定版 manifest（2026-11-13，version 1794536281）。
+换成它是因为内核 1.5.8 按客户端 sha256 取 pattern，5 月版客户端不在支持列表里。
 覆盖前会把所有将被改写的文件备份到 exe 旁边的 backup/ 目录，可以整目录回滚。
 
 zip 里的 size / CRC32 / 修改时间与 package/steam_client_win64.installed 里
@@ -24,7 +25,7 @@ import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
-MANIFEST_NAME = "steam_client_win64_2026_05.manifest"
+MANIFEST_NAME = "steam_client_win64_2026_11.manifest"
 CDN_HOST = "steamcdn-a.akamaihd.net"
 CDN_PATH = "/client/"
 WORKERS = 6

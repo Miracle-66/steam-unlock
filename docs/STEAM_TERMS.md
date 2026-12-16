@@ -21,7 +21,7 @@
 
 steam_manifest_cli.py 的 fetch_depots 从 SteamCMD 信息服务取 App ID→Depot/Manifest ID；dl_one 调用 ManifestHub 的 /manifest 接口，使用 API Key 下载二进制 .manifest，并检查 Steam 清单 magic。process_appid 再结合公开/本地/补充 Depot key 等信息生成 Lua。
 
-所以你从这个 Hub 下载的是实际 Depot manifest；同时生成的 Lua 是另一个文件。payload/steam_client_win64_2026_05.manifest 则是 Steam 客户端包描述，尽管后缀相同，用途和格式都不同。
+所以你从这个 Hub 下载的是实际 Depot manifest；同时生成的 Lua 是另一个文件。payload/steam_client_win64_2026_11.manifest 则是 Steam 客户端包描述，尽管后缀相同，用途和格式都不同。
 
 ## Fluent 为何能跳过这份 API Key
 

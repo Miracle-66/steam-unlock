@@ -88,6 +88,22 @@ class ReviewTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "App ID"):
                 agent.search_games("星露谷物语")
 
+    def test_no_key_runs_lua_only(self):
+        agent.JOBS["nk"] = {"appid": "1", "started": time.time()}
+        seen = {}
+
+        def fake_proc(*a, **kw):
+            seen.update(kw)
+            print("完成：2/2 个清单就绪")
+
+        with patch.object(agent.engine, "process_appid", side_effect=fake_proc), \
+                patch.object(agent, "inspect", return_value={"lua": True}), \
+                patch.object(agent, "_remember_name"):
+            agent.run_job("nk", "", "1")
+        self.assertTrue(seen.get("lua_only"))
+        self.assertEqual(agent.JOBS["nk"]["state"], "done")
+        self.assertIn("内核", agent.JOBS["nk"]["summary"]["message"])
+
     def test_search_input_limit(self):
         with self.assertRaises(ValueError):
             agent.search_games("x" * 201)

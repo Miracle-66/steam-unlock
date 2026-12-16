@@ -1,5 +1,6 @@
 {
   "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAriPOGMAAMs0ecjev2/pRf/te1j7/Fs2iX1PA6xCW+1TYhRgWiebEBilkMd8nRmXceBVZ5AqP/Kdwg9+nKuO7Urbr0cy6H5czXSbQ3ka7t8u+iMcNx6LcDAQvq4x2eN49Tq09tUGTHjaMWzeHttmA9qodw29rw3jS46sHp7NO2mSiwZAW9KIaPBGRXlHkxXW/vgdIFSbukRkQtpKrFYXPa/CVrAX4p4K1UfooC9WY2n9osvylMwqXN4bBDo5/taV6tKjok+fnIURg+W4XoeEyWezADj5q1byKbk9PwsrqGGgLja5uq4Um8E4AMAeWx34UkSlUbCOLsRlzzhtsIzc1gQIDAQAB",
   "name": "Steam Unlock",
   "version": "1.0.0",
   "description": "在 Steam 商店页面一键补全 lua 与清单文件。需要本地服务 SteamUnlock.exe 在运行。",

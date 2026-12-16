@@ -3,8 +3,13 @@
 from pathlib import Path
 
 # 只打包正式入口及其资源，演示适配器不进入成品。
-RUNTIME_WEBUI = ('index.html', 'app.css', 'icons.js', 'app.js', 'workspace.js', 'workbench.html')
+# 注意 PyInstaller datas 的 dest 只写 'webui/legacy'，否则它会按源路径
+# 自动归并成 webui/legacy/... 或压平，导致运行时的 /webui/legacy/* 404。
+RUNTIME_WEBUI = ('workbench.html', 'workbench.live.js')
+LEGACY_WEBUI = ('index.html', 'app.css', 'icons.js', 'app.js', 'workspace.js')
 webui_data = [(str(Path('webui') / name), 'webui') for name in RUNTIME_WEBUI]
+webui_data += [(str(Path('webui') / 'legacy' / name), 'webui/legacy')
+               for name in LEGACY_WEBUI]
 
 a = Analysis(
     ['agent.py'],

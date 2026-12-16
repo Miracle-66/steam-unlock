@@ -12,7 +12,7 @@ payload/
   dwmapi.dll
   xinput1_4.dll
   steam.cfg
-  steam_client_win64_2026_05.manifest
+  steam_client_win64_2026_11.manifest
 ```
 
 4. 双击 `build.bat`，仅在看到“完成：dist\SteamUnlock.exe”后运行新产物。运行 Windows 桌面窗口需要 Edge WebView2 Runtime。

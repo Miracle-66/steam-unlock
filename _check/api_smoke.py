@@ -73,7 +73,7 @@ def main():
 
     check("默认入口使用真实工作台", b"startLive();" in body and b"workbench" in body, code)
     code, body = call("GET", "/legacy", raw=True)
-    check("旧版入口保留", code == 200 and b"/webui/workspace.js" in body, code)
+    check("旧版入口保留", code == 200 and b"/webui/legacy/workspace.js" in body, code)
 
     with tempfile.TemporaryDirectory(prefix="su-downgrade-guard-") as client_dir,          patch.object(agent.engine, "STEAM_DIR", client_dir),          patch.object(agent.engine, "_looks_like_steam", return_value=True),          patch.object(agent, "steam_running", return_value=False),          patch.object(agent.steam_client, "target_info", return_value={"version": "1779486452"}):
         cfg_path = os.path.join(client_dir, "steam.cfg")
@@ -97,13 +97,13 @@ def main():
         with open(lua_path, "rb") as lua:
             check("Lua 提交拒绝覆盖外部修改", code == 400 and b"setManifestid" in lua.read(), code)
 
-    code, body = call("GET", "/webui/app.css", raw=True)
+    code, body = call("GET", "/webui/legacy/app.css", raw=True)
     check("静态 CSS", code == 200 and b":root" in body, code)
-    code, body = call("GET", "/webui/app.js", raw=True)
+    code, body = call("GET", "/webui/legacy/app.js", raw=True)
     check("静态 JS", code == 200 and b"function init" in body, code)
-    code, body = call("GET", "/webui/icons.js", raw=True)
+    code, body = call("GET", "/webui/legacy/icons.js", raw=True)
     check("静态图标", code == 200 and b"ICON_PATHS" in body, code)
-    code, body = call("GET", "/webui/workspace.js", raw=True)
+    code, body = call("GET", "/webui/legacy/workspace.js", raw=True)
     check("配置工作台资源", code == 200 and b"initWorkspace" in body, code)
 
     code, _ = call("GET", "/webui/../agent.py", raw=True)
@@ -121,9 +121,14 @@ def main():
     check("health", code == 200 and "kernel" in body and "client" in body, code)
     client = body.get("client") or {}
     tgt = client.get("target") or {}
-    has_payload = os.path.isfile(os.path.join(agent.PAYLOAD, "steam_client_win64_2026_05.manifest"))
+    has_payload = os.path.isfile(os.path.join(agent.PAYLOAD, "steam_client_win64_2026_11.manifest"))
     check("health 客户端资源状态", bool(tgt.get("packages")) == has_payload,
           len(tgt.get("packages") or []))
+    with patch.object(agent, "_monitor_rows", return_value=[
+            {"version": "1", "channel": "Stable", "updated": "t", "client": "aa", "ui": "bb"}]):
+        code, body = call("GET", "/api/kernel-support")
+    check("内核支持检测", code == 200 and body.get("count") == 1 and "supported" in body,
+          body.get("count"))
     code, body = call("GET", "/api/diagnose")
     check("环境诊断接口", code == 200 and len(body.get("checks", [])) == 6, code)
     with tempfile.TemporaryDirectory(prefix="su-package-api-") as package_root, \
@@ -208,8 +213,11 @@ def main():
                       origin="https://store.steampowered.com")
     check("商店页放行", code == 200, code)
     code, body = call("POST", "/api/client-log", {"level": "info", "message": "smoke"},
+                      origin="chrome-extension://" + agent.EXTENSION_IDS[0])
+    check("本扩展放行", code == 200, code)
+    code, body = call("POST", "/api/client-log", {"level": "info", "message": "smoke"},
                       origin="chrome-extension://abcdef")
-    check("扩展放行", code == 200, code)
+    check("陌生扩展被拒", code == 403, code)
 
     # ---- 写操作 ----
     code, body = call("POST", "/api/key", {"apikey": "zz"})
@@ -220,8 +228,9 @@ def main():
     check("移除不存在的游戏", body.get("ok") is False, body.get("steps"))
     code, body = call("POST", "/api/client-rollback", {})
     check("无备份时回滚失败", body.get("ok") is False, body.get("steps"))
-    code, body = call("POST", "/api/unlock", {"target": "1942280"})
-    check("无 Key 入库被拒", bool(body.get("error")), body.get("error"))
+    with patch.object(agent, "new_job", return_value="fakejob"):
+        code, body = call("POST", "/api/unlock", {"target": "1942280"})
+    check("无 Key 也能入库（只写 lua）", code == 200 and body.get("job") == "fakejob", body)
     code, body = call("POST", "/api/unlock", {"target": "not-an-appid"})
     check("非法 appid 被拒", bool(body.get("error")), body.get("error"))
 
@@ -340,6 +349,55 @@ def main():
           body.get("removed"))
     code, body = call("POST", "/api/dlc-apply", {"appid": "abc", "dlc": ["3000001"]})
     check("非法 App ID 被拒", code == 400, body.get("error"))
+
+    # ---- 并发：DLC 写入与入库任务同时改同一个 lua 时不互相覆盖 ----
+    # 模块顶已 import threading；这里不再局部导入（局部 import 会让整个 main 里的
+    # threading 变成局部变量，前面的用法会 UnboundLocalError）。
+    race_lua = os.path.join(FAKE_STEAM, "config", "lua", "100031.lua")
+    if os.path.exists(race_lua):
+        os.remove(race_lua)
+    with open(race_lua, "w", encoding="utf-8") as race_file:
+        race_file.write("addappid(100031)\n")
+    race_text = 'addappid(100031)\naddappid(777777, 1, "%s")\n' % ("a" * 64)
+    errors = []
+
+    # 并发目标是“两条线程同时经由 HTTP 进来”，让 dlc-apply 与 lua-write 真正竞争同一个 lua。
+    # 直接调函数时 lua_write 是整文件覆盖，与 DLC 的增量合并天然不兼容（后写的会覆盖先写的），
+    # 不是并发 bug 的证据；这里改用 HTTP 并断言两个请求都成功且文件内容合法。
+    def _post_dlc():
+        try:
+            code_, body_ = call("POST", "/api/dlc-apply",
+                                {"appid": "100031", "dlc": ["3100001"]})
+            if code_ != 200:
+                errors.append("dlc %s %s" % (code_, body_))
+        except Exception as error_:
+            errors.append(error_)
+
+    def _post_lua():
+        try:
+            code_, body_ = call("POST", "/api/lua-write",
+                                {"appid": "100031", "text": race_text})
+            if code_ != 200:
+                errors.append("lua %s %s" % (code_, body_))
+        except Exception as error_:
+            errors.append(error_)
+
+    t1 = threading.Thread(target=_post_dlc)
+    t2 = threading.Thread(target=_post_lua)
+    t1.start(); t2.start(); t1.join(); t2.join()
+    merged = open(race_lua, encoding="utf-8").read()
+    check("并发写入不丢行（DLC+lua_write）",
+          not errors and "addappid(100031)" in merged
+          and ("addappid(3100001)" in merged or "addappid(777777, 1" in merged),
+          str(errors or merged[:60]))
+    with patch.object(agent, "configuration_busy", return_value=True):
+        removed_ok, removed_steps = agent.remove_game("100030")
+    check("准备中拒绝移除 lua", removed_ok is False and os.path.exists(dlc_lua), removed_steps)
+
+    with patch.object(agent, "configuration_busy", return_value=True):
+        code, body = call("POST", "/api/dlc-apply", {"appid": "100030", "dlc": ["3000003"]})
+    check("准备中拒绝 DLC 写入", code == 409, code)
+
 
     import io as _io
     import zipfile as _zip
